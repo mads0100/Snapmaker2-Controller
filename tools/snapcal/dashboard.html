@@ -1,0 +1,82 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SnapCal · A350 calibration</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f4;color:#192e3b;font:15px system-ui,sans-serif}main,header>div{max-width:1260px;margin:auto;padding:0 4%}header{background:#102938;color:white}header>div,.row,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header>div{height:64px}header b{font-size:21px;letter-spacing:-.8px}header span{color:#98e6d8;font-size:13px}h1{font-size:30px;letter-spacing:-1px;margin:26px 0 6px}h2{font-size:19px;margin:0}p,small,label{color:#536978}p{margin:4px 0 14px;line-height:1.5}button,input,select{font:inherit;border-radius:7px;border:1px solid #c5d1d7;padding:8px 10px;background:white;color:inherit}button,select{cursor:pointer}button:disabled{opacity:.55;cursor:wait}button.primary{background:#08685e;color:white;border-color:#08685e;font-weight:600}input{width:96px}.controls{justify-content:flex-start;margin:18px 0}label{font-size:13px;display:flex;align-items:center;gap:8px}#state{font-weight:600;color:#11685b}#state.warn{color:#a13c0d}.stats,.maps{display:grid;gap:14px;grid-template-columns:repeat(4,1fr)}article{background:white;border:1px solid #d9e2e6;border-radius:13px;padding:18px;min-width:0}.stats b{display:block;font-size:24px;letter-spacing:-.7px;margin-top:4px;font-variant-numeric:tabular-nums}.maps{grid-template-columns:1fr 1fr;margin:14px 0}.maps p{font-size:13px;margin:8px 0}.maps select{font-size:13px}canvas{display:block;width:100%;touch-action:pan-y}.legend{display:flex;gap:10px;align-items:center;font-size:12px;margin:0 4%}.bar{height:9px;flex:1;border-radius:5px;background:linear-gradient(90deg,#24295d,#2865a6,#1a9e9a,#94cf76,#ffdb61)}output{display:block;background:#f1f5f7;padding:10px;margin-top:12px;border-radius:6px;font-size:13px;min-height:56px;line-height:1.5}footer{margin:18px 0 32px;color:#506574;font-size:13px}#download{margin-left:auto}#results[hidden]{display:none}@media(max-width:800px){.maps{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.stats b{font-size:20px}article{padding:12px}#download{margin:0}}
+</style>
+<header><div><b>SnapCal</b><span>● &nbsp; A350 emulator &nbsp; / &nbsp; Offline</span></div></header>
+<main><h1>Calibration bench</h1><p>Three homing cycles · 150 simulated photos · 441 surface samples</p>
+<form class="controls" id="form"><label>Seed <input type="number" id="seed" min="0" max="999999" value="42" required></label><label>Surface <select id="fault"><option>Complete grid</option><option>Missing center sample</option></select></label><button class="primary" id="run">Run emulator</button><button type="button" id="download" disabled>Save results ↓</button></form>
+<p id="state" role="status"></p>
+<section id="results" hidden>
+<div class="stats" id="stats"></div>
+<div class="maps">
+<article><div class="row"><h2>XY positioning error</h2><select id="home" aria-label="Homing cycle"><option>Home 1</option><option>Home 2</option><option>Home 3</option></select></div>
+<div class="controls"><select id="mode" aria-label="Model view"><option>Before fit</option><option>After fit</option></select><select id="direction" aria-label="Approach direction"><option>Positive approach</option><option>Negative approach</option></select></div>
+<p>Measured points · Rings mark held-out checks. Lines show error direction, enlarged 100×.</p>
+<canvas id="xy" aria-label="XY error in micrometers by commanded location"></canvas><div class="legend">0 μm<div class="bar"></div><span id="maxxy"></span></div><output id="xyinfo"></output></article>
+<article><div class="row"><h2>Surface height</h2><select id="view" aria-label="Surface view"><option>Top view</option><option>3D relief</option></select></div>
+<div class="controls"><label>Rotate <input id="angle" type="range" min="-180" max="180" value="-35"></label><small id="coverage"></small></div>
+<p>Height in mm · Hatched or open cells lack valid data. Relief exaggerates vertical scale 10×.</p>
+<canvas id="z" aria-label="Surface height in millimeters"></canvas><div class="legend"><span id="low"></span><div class="bar"></div><span id="high"></span></div><output id="zinfo"></output></article>
+</div><article><h2>Validation</h2><p id="details"></p><small>RMS uses withheld locations. After-fit values measure prediction error. No compensation is applied to a machine.</small></article>
+</section><footer>Synthetic data only. This page has no Snapmaker connection or motion controls.</footer></main>
+<script>
+const $=id=>document.getElementById(id), f=(n,k=2)=>n.toFixed(k), um=n=>f(n*1000,1)+' μm';
+let data, hits={},busy=false;
+const colors=[[36,41,93],[40,101,166],[26,158,154],[148,207,118],[255,219,97]];
+function color(t){let v=Math.min(3.99999,Math.max(0,t*4)),i=Math.floor(v);return 'rgb('+colors[i].map((a,j)=>Math.round(a+(colors[i+1][j]-a)*(v-i))).join(',')+')'}
+function canvas(id){
+ const el=$(id),c=el.getContext('2d');el.width=1000;el.height=800;c.scale(2,2);hits[id]=[];
+ c.font='13px system-ui';c.fillStyle='#536978';c.textAlign='center';
+ if(id==='xy'||!$('view').selectedIndex){
+ for(let i=0;i<=4;i++){let x=80+i*85,y=355-i*85;c.strokeStyle='#e4eaee';c.beginPath();c.moveTo(x,15);c.lineTo(x,355);c.moveTo(80,y);c.lineTo(420,y);c.stroke();c.fillText((id==='xy'?40+60*i:50+50*i),x,374);c.fillText((id==='xy'?50+60*i:60+50*i),52,y)}
+ c.fillText('X (mm)',250,395);c.save();c.translate(24,185);c.rotate(-Math.PI/2);c.fillText('Y (mm)',0,0);c.restore()}
+ return c
+}
+function render(){
+ if(!data||busy)return;
+ const s=data.summary,h=data.homes[$('home').selectedIndex],after=$('mode').selectedIndex;
+ $('stats').innerHTML=[['XY raw RMS',um(h.raw_heldout.rms_mm)],['XY residual RMS',um(h.model_heldout.rms_mm)],['Height RMS',um(s.z_rms_mm)],['Peak height error',um(s.z_max_mm)]].map(([a,b])=>'<article><small>'+a+'</small><b>'+b+'</b></article>').join('');
+ const c=canvas('xy'),limit=after ? .04 : .35;
+ $('maxxy').textContent=um(limit)+'+';
+ for(const r of h.accepted.filter(r=>r.direction===($('direction').selectedIndex?'negative':'positive'))){
+ const [x,y]=r.command_xy,[dx,dy]=after?r.residual:r.error_xy,X=80+(x-40)*340/240,Y=355-(y-50)*340/240;
+ c.fillStyle=color(Math.hypot(dx,dy)/limit);c.beginPath();c.arc(X,Y,10,0,7);c.fill();
+ c.strokeStyle='#152f40';c.lineWidth=1.6;if(r.split==='check'){c.beginPath();c.arc(X,Y,13,0,7);c.stroke()}
+ c.beginPath();c.moveTo(X,Y);c.lineTo(X+dx*340/2.4,Y-dy*340/2.4);c.stroke();
+ hits.xy.push([X,Y,x+', '+y+' mm · '+r.split+' · ΔX '+um(dx)+' · ΔY '+um(dy)])}
+ const z=canvas('z'),rows=data.surface.samples,vals=rows.filter(r=>r.valid).map(r=>r.z),lo=Math.min(...vals),hi=Math.max(...vals),relief=$('view').selectedIndex;
+ $('angle').disabled=!relief;$('coverage').textContent=vals.length+' / '+rows.length+' samples';
+ $('low').textContent=f(lo)+' mm';$('high').textContent=f(hi)+' mm';
+ const a=Number($('angle').value)*Math.PI/180, pts=new Map();
+ for(const r of rows){let x=r.x-150,y=r.y-160,u=x*Math.cos(a)-y*Math.sin(a),v=x*Math.sin(a)+y*Math.cos(a);
+ const p=relief?[250+1.56*u,200-.87*v-15.6*((r.z??lo)-(hi+lo)/2),v]:[250+1.7*x,185-1.7*y,0];
+ pts.set([r.x,r.y].join(),[...p,r]);if(!relief||r.valid)hits.z.push([p[0],p[1],r.x+', '+r.y+' mm · '+(r.valid?'Height '+f(r.z,3)+' mm':'Missing measurement')])}
+ let cells=[];
+ for(let x=50;x<250;x+=10)for(let y=60;y<260;y+=10)cells.push([[x,y],[x+10,y],[x+10,y+10],[x,y+10]].map(p=>pts.get(p.join())));
+ cells.sort((a,b)=>b[0][2]-a[0][2]);
+ for(const cell of cells){const bad=cell.some(p=>!p[3].valid);if(bad&&relief)continue;
+ z.beginPath();cell.forEach(([x,y])=>z.lineTo(x,y));z.closePath();
+ z.fillStyle=bad?'#fbe3d4':color((cell.reduce((n,p)=>n+p[3].z,0)/4-lo)/(hi-lo));z.fill();
+ z.strokeStyle=bad?'#b44b18':'#ffffff44';z.lineWidth=.7;z.stroke();
+ if(bad){z.beginPath();z.moveTo(...cell[0].slice(0,2));z.lineTo(...cell[2].slice(0,2));z.stroke()}}
+ $('details').textContent=s.z_checks+' surface checks · '+s.blocked_cells+' blocked cells · Maximum paired reversal '+um(s.max_paired_reversal_mm)+' · Home translation span X '+um(s.home_translation_span_mm[0])+', Y '+um(s.home_translation_span_mm[1]);
+ for(const id of ['xy','z'])$(id+'info').textContent='Move over the map or tap to inspect the nearest sample.'
+}
+for(const id of ['xy','z'])$(id).onpointermove=$(id).onpointerdown=e=>{
+ let r=$(id).getBoundingClientRect(),dist=p=>Math.hypot(p[0]-(e.clientX-r.left)*500/r.width,p[1]-(e.clientY-r.top)*400/r.height);
+ $(id+'info').textContent=hits[id].reduce((a,b)=>dist(a)<dist(b)?a:b)[2]}
+for(const id of ['home','mode','direction','view','angle'])$(id).oninput=render;
+$('download').onclick=()=>{let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));link.download='snapcal-'+data.summary.seed+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)};
+$('form').onsubmit=async e=>{
+ e.preventDefault();if(busy)return;busy=true;$('results').hidden=true;$('download').disabled=true;$('run').disabled=true;
+ $('state').className='';$('state').textContent='Simulating camera captures and checking surface heights…';
+ try{const res=await fetch('/simulate',{method:'POST',headers:{'X-SnapCal':'__KEY__','Content-Type':'application/json'},body:JSON.stringify({seed:Number($('seed').value),missing:!!$('fault').selectedIndex})});
+ if(!res.ok)throw Error('Run failed (HTTP '+res.status+'). Check the local server.');
+ data=await res.json();const s=data.summary;
+ $('state').className=s.blocked_cells?'warn':'';$('state').textContent='Seed '+s.seed+' · '+(s.blocked_cells?'Blocked — '+s.blocked_cells+' cells border a missing sample.':'Simulation complete · All 400 cells checked.');
+ $('results').hidden=false;$('download').disabled=false;busy=false;render()
+ }catch(err){$('state').textContent=err.message;$('state').className='warn'}finally{busy=false;$('run').disabled=false}
+};
+$('form').requestSubmit();
+</script></html>
