@@ -39,6 +39,10 @@ with server() as http, sync_playwright() as p:
     page.click("#inspect")
     page.wait_for_selector("#metrology")
     assert "Runout TIR" in page.inner_text("#measurements")
+    assert "Gates · stop" in page.inner_text("#grows")
+    page.select_option("#gmodel","ideal")
+    assert "—" in page.inner_text("#grows")
+    page.locator("#gates").screenshot(path="results/gates.png")
     page.locator("#frame").press("ArrowRight")
     assert page.inner_text("#degrees")=="30°"
     page.select_option("#cutter","large")
