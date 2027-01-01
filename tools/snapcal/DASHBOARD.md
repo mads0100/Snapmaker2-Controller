@@ -45,4 +45,19 @@ Reference values are rounded simulation outputs from the prototype at 35972d6, n
 
 1. A/B comparison with fixed color scales and per-point deltas across sessions.
 2. Replay saved frames with blur, glare and missing-feature checks.
-3. Simulate a head swap and measure registration error against withheld references. Reject stale or underconstrained maps.
+3. Validate real head offsets, stale registration detection and independent Z referencing.
+
+## Tool change experiment
+
+Run seed 42. Scroll to Tool change. Select 40W or CNC and compare No correction, Bed only and Tool measured. Try 3 corners, 4 corners or 4 corners plus 4 edge midpoints. The 200 mm square is centered at (150,160) mm. The plot shows trial one. Download JSON for both heads and all layouts under swaps. Each result includes first-trial XY vectors in mm and aggregate statistics.
+
+| Head | Uncorrected RMS | Bed only (4) | Tool (4) | Tool (8) | Tool (8) P95 | Tool (8) worst |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 40W | 151.7 | 139.0 | 24.5 | 18.1 | 28.2 | 64.5 |
+| CNC | 216.8 | 208.2 | 13.7 | 10.9 | 15.4 | 37.3 |
+
+All table values in µm. RMS pools radial XY errors across 1,000 swaps × 49 checks per head. P95 is the 95th percentile of per-swap RMS. Worst is a single check. Results depend on the seed.
+
+The separate statistical model treats the original 10W frame as given. It draws two independent home offsets (25 µm per axis each), relative frame rotation (0.025°), residual tool seating after nominal offset (100/150 µm), bed reading (10 µm), tool reading (30/15 µm) and final placement (5 µm). Pairs list 40W then CNC. All are Gaussian standard deviations chosen for exploration. Methods share random draws. A rigid rotation and translation fit uses only references. Its inverse maps desired points to commands, then the virtual tool lands at 49 withheld locations.
+
+A bed observation sees frame shift only. A tool observation also sees the actual beam or bit offset. Both assume external measurements available after removing the camera. Neither is implemented on hardware. The CNC advantage follows from assumed measurement precision. Systematic sensor bias, changing backlash, original camera uncertainty, tool runout, material movement, Z and machining forces are excluded. This experiment does not authorize reuse of an old surface or command any motion.
