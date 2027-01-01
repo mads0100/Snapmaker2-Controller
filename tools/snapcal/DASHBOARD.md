@@ -99,3 +99,26 @@ Run python inspection_bench.py for 20 seeds per condition per tool. Nominal diam
 | 6 corrected | 2.45 | 0.30 | 2.98 | 0.37 |
 
 The corrected scene reuses the dirty images and estimates a linear light gradient from clear borders. Images show raw pixels. Disconnected debris is ignored. The narrow attached chip example and no-contrast case should block output. This heuristic cannot identify every contaminant. These values characterize synthetic image processing only. A first physical trial can use a backlit side view alone for length and diameter. No machine connection is needed.
+
+
+## Stopped spindle and crossed gates
+
+Select Clean and Inspect tool. Scroll to Stopped spindle vs simulated rotations. The slider is an idealized camera sequence, not a machine command. Perfect switching removes gate noise and bias but retains geometric sampling error.
+
+Run python gate_bench.py for 20 seeds per tool. One stationary pose is shared. The gates observe projected widths at one axial section, the side camera observes multiple sections along a modeled helix. Z assumes a flat opaque tip crossing a calibrated plane. Real beam footprint, partial occlusion, vibration and motion latency require measurement. The camera model assumes exact scale. This is a feasibility comparison, not a sensor accuracy specification.
+
+| Mean absolute error (µm) | 3.175 diameter | 6 diameter | Length (small / large) |
+| --- | ---: | ---: | ---: |
+| One stationary camera profile | 4.22 | 3.41 | 2.63 / 2.67 |
+| Stationary crossed gates | 116.46 | 388.14 | 10.20 / 10.20 |
+| 12 independent poses, gates | 12.54 | 26.26 | 8.13 / 8.13 |
+| 48 independent poses, gates | 9.39 | 11.49 | 7.58 / 7.58 |
+
+The 12 and 48 unknown poses are hypothetical independent stops, not continuous samples during a scan. Multi-pose gates use max width, mean center and largest center separation for TIR. Extremes amplify noise. At one stop only width and length are reported. Gate assumptions in µm: 5 switch and 8 motion standard deviations per crossing, 8 shared datum standard deviation per axis, 5 quantization and 4 inward bias. No commercial sensor is modeled directly.
+
+### 200W spindle CAN source review
+
+- [Controller function discovery](https://github.com/Snapmaker/Snapmaker2-Controller/blob/main/snapmaker/src/module/toolhead_cnc_200w.cpp#L70-L101) binds speed and RPM plus run and sensor reports.
+- [Advertised module functions](https://github.com/Snapmaker/Snapmaker2-Modules/blob/main/Marlin/src/registry/route.cpp#L124-L136) and [handler](https://github.com/Snapmaker/Snapmaker2-Modules/blob/main/Marlin/src/module/cnc_head_200w.cpp#L269-L316) expose no angle target. The Hall diagnostic invokes active self-test. Do not use it for passive telemetry.
+- [Hall interrupt](https://github.com/Snapmaker/Snapmaker2-Modules/blob/main/Marlin/src/device/bldc_motor.cpp#L653-L672) sees commutation transitions. [Two configured pole pairs](https://github.com/Snapmaker/Snapmaker2-Modules/blob/main/Marlin/src/device/bldc_motor.h#L28) imply 12 nominal transitions per motor revolution with six-step commutation. States repeat twice per turn. No unique shaft index established.
+- [Normal status](https://github.com/Snapmaker/Snapmaker2-Modules/blob/main/Marlin/src/module/cnc_head_200w.cpp#L42-L70) and [500 ms periodic loop](https://github.com/Snapmaker/Snapmaker2-Modules/blob/main/Marlin/src/module/cnc_head_200w.cpp#L432-L450) do not stream transition times. Verify installed hardware and firmware before assuming equivalence. A local timestamp or trigger would be a new capability. It would not hold an angle.
