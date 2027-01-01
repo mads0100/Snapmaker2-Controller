@@ -1,3 +1,20 @@
+## Visual calibration dashboard
+
+From tools/snapcal with Python 3.12 installed (Windows can use py -3 instead of python):
+
+```sh
+python -m pip install -r requirements.txt
+python dashboard.py
+```
+
+The browser opens a temporary loopback address and runs a synthetic campaign. Use --no-browser to print the address without launching a tab. Ctrl+C stops the server. No machine connection or tool commands.
+
+1. Keep the seed fixed. Compare raw XY error with residuals after fitting. Switch homing cycles and approach directions. Hover or tap for numerical values.
+2. Compare the overhead height map with the rotating relief view. Visual exaggeration helps reveal small deviations. The surface uses simulated height measurements independent of XY camera captures.
+3. Select the missing sample and rerun. Four adjacent cells should be blocked. Save JSON for offline analysis. Changing the seed exercises another noise realization.
+
+These plots cannot establish real machine accuracy. GitHub Actions includes dashboard.png and relief.png in the snapcal-synthetic artifact on successful visual checks.
+
 ## Automated virtual A350 campaign
 
 From this directory, after installing requirements, run the following commands. Each run creates a new evidence directory.
