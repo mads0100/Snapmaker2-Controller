@@ -50,7 +50,7 @@ def flatten(a):
     return a.astype(float)-slope*(np.arange(w)-(w-1)/2)
 
 
-def measure(frames):
+def measure(frames, stopped=False):
     centers, lengths, diameters = [], [], []
     for bottom, side in frames:
         if any(np.ptp(a)<70 for a in (bottom,side)):
@@ -94,6 +94,8 @@ def measure(frames):
             return (125-inner)/np.maximum(1,side[rows,col+step]-inner)
         spans = right-left+fraction(left,-1)+fraction(right,1)
         diameters.append(np.percentile(spans,97)*SIDE)
+    if stopped and len(centers)==1:
+        return dict(diameter=float(diameters[0]),length=float(lengths[0])), centers
     if len(centers)!=N:
         raise ValueError('Incomplete rotation')
     xy = np.asarray(centers)
@@ -134,5 +136,9 @@ def inspect(seed, tool, scene, tir_um, pictures=True):
         estimated, centers = measure(inputs)
     except ValueError as exc:
         return dict(result,blocked=str(exc))
+    if scene == "clean":
+        from lightgate import compare
+        result["gates"] = compare(seed,truth,phase,flutes)
+        result["stopped_camera"] = measure(frames[:1], stopped=True)[0]
     return dict(result,estimated=estimated,centers=centers,
                 error_um={k:1000*(estimated[k]-v) for k,v in truth.items()})
