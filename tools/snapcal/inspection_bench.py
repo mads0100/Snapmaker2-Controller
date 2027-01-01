@@ -7,7 +7,7 @@ from inspection import inspect, TOOLS
 def bench(count=20):
     results = {}
     for tool in TOOLS:
-        for scene in ('clean','haze'):
+        for scene in ('clean','haze','corrected'):
             runs = [inspect(i,tool,scene,(i%5)*20,False) for i in range(count)]
             valid = [r['error_um'] for r in runs if 'estimated' in r]
             if not valid:
