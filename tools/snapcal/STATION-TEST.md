@@ -101,3 +101,52 @@ CNC: distinguish collet reseat from head remount, tool length relative to a fixe
 For pilot runs use 30 unchanged-frame repeats and 10 independent cycles per condition. Report uncertainty, per-cycle maxima, signed bias, radial RMS and rejection count. Do not equate no failures in ten swaps with proven reliability: with independent identical Bernoulli trials, the one-sided exact 95% upper failure probability for 0/10 is 25.89%; for 0/30 it is 9.50%, 0/59 is 4.95%. Correlated swaps invalidate that inference. These figures were calculated as 1 - 0.05^(1/n). Select tolerances from actual jobs and account for independent reference uncertainty before declaring pass. No automatic offsets or motion.
 
 **Recommendation:** build the passive, independent USB station first; qualify scale, Z datum and cross-bed predictions before adding the optical index and local LED timing. Defer modified module firmware and CAN integration unless a demonstrated requirement cannot be met externally. This protects the A350 and gives both laser and CNC the same measurement infrastructure. Remaining gates: actual station geometry and field of view, camera electrical interface, unique accessible phase feature, real optical timing and actual swap/beam repeatability. This review was source inspection and synthetic computation only; no machine connection, commands, purchases, flashing, releases or hardware operation.
+
+
+## 2027-01-01 second review: simplify the phase requirement and quantify drift
+
+Re-read STATION-TEST and DASHBOARD, verified [instrumented build job](https://github.com/mads0100/Snapmaker2-Controller/actions/runs/53112437852) all steps successful, and re-read the pinned upstream CAN registry, 8-byte motor status report, 500 ms loop and two-pole-pair constant. No new firmware build. No new evidence of an exposed Hall pin or stock angular command. The recommendation remains independent USB camera/station with no head modification.
+
+### Three metrology modes, not one complicated trigger system
+
+1. Static: camera and continuous diffuse LED, no timing controller required. Reference pin and stationary head markers establish length, gross diameter, fiducial pose and uncertainty. Use a rigid fixture and separately calibrated scale in the actual object plane.
+2. Index-free exploratory dynamic measurement: if a future guarded rotating inspection is separately approved, local station could schedule one brief LED pulse in each fresh camera exposure with deliberately varied timing; PC sees images and timestamps. No communication to the spindle is needed for this mode. An estimate of a circular reference-pin orbit is possible from random angular samples, but only under verified sampling assumptions. Do not accept it as certified runout or absolute phase, and never infer angle from the stock RPM report. A fixed frame rate may alias the spindle (at 18 krpm and 30 fps, exactly ten turns per frame); deliberately varied delays reduce but do not prove removal of aliasing. Never attach an improvised rotating target. A future powered-off, independently indexed manual reference measurement can validate the optical method without active spindle control.
+3. Indexed: for flute-specific geometry, true angular bins, phase-resolved runout or comparison across restarts, a verified mechanical once-per-turn index remains mandatory. The two-electrical-cycle Hall alias and lack of an output pin remain blockers. Prefer a station-side non-contact reference; if unavailable, do not silently substitute Hall counts as mechanical angle.
+
+[Basler Line Source](https://docs.baslerweb.com/line-source) confirms that on global-shutter models Flash Window may be absent or equivalent to Exposure Active. Select by documented actual I/O, exposure timing and electrical levels, not merely sensor type. RP2040 [PIO API](https://www.raspberrypi.com/documentation/pico-sdk/hardware.html) provides deterministic local I/O; it does not guarantee camera or LED latency. For the index-free mode the local timing source replaces the optical phase input, but the same fresh exposure, hardware pulse bound, optical confirmation, expiration and no-rearm policy applies. Keep power and signal paths independent of the toolhead cable; no CAN traffic needed.
+
+### New synthetic tests (executed locally)
+
+NumPy default_rng seed 20270102, 10,000 trials per condition. For a circular reference-pin orbit with eccentricity r, draw n independent uniform angles over 0..2pi and two independent 5 um Gaussian centroid errors per frame. Compute estimated TIR = 2 sqrt(max(0, sample_var(x) + sample_var(y) - 50 um^2)), using ddof=1. The noise variance is assumed perfectly known from stationary frames; no actual camera noise, phase coverage, lens model or vibration is measured. This estimator estimates a second moment, not a general maximum/minimum flute profile.
+
+| True TIR um | Random samples | MAE um | P95 absolute error um |
+| ---: | ---: | ---: | ---: |
+| 10 | 12 | 3.77 | 10.00 |
+| 10 | 48 | 1.72 | 4.32 |
+| 10 | 120 | 1.05 | 2.57 |
+| 40 | 12 | 2.83 | 7.02 |
+| 40 | 48 | 1.25 | 3.08 |
+| 40 | 120 | 0.77 | 1.90 |
+| 80 | 12 | 3.59 | 9.08 |
+| 80 | 48 | 1.34 | 3.32 |
+| 80 | 120 | 0.77 | 1.88 |
+
+Fault stress: true 40 um TIR, 120 samples but angular span restricted to 0, 0.1, 1, or 2pi radians (uniform within span). Mean indicated TIR respectively 1.74, 1.88, 11.27, 39.99 um. This is a dangerous false-low measurement, not an accuracy improvement. A narrow measured orbit could be genuine low runout or aliasing; the images alone cannot prove coverage when phase is unobserved. Do not publish an unindexed result as a pass. For a future reference-pin validation compare independent angular reference and multiple capture timing schedules; insufficient coverage or disagreement yields UNKNOWN, not zero runout.
+
+Drift test, continuing the same RNG: one-axis true B-minus-A offset 30 um, independent reading noise sigma 5 um, drift 10 um per equally spaced step, optionally quadratic term 2 um per step squared. Estimate mean(B)-mean(A). Results:
+
+| Sequence | Bias linear um | RMS linear um | Bias with curvature um | RMS with curvature um |
+| --- | ---: | ---: | ---: | ---: |
+| AB | 10.01 | 12.29 | 12.01 | 13.92 |
+| ABA | 0.04 | 6.22 | -2.00 | 6.46 |
+| ABBA | -0.06 | 5.03 | -4.02 | 6.41 |
+
+ABA and ABBA cancel linear drift under equal timing, not arbitrary thermal drift. Use time-weighted interpolation of reference observations for unequal times; record timestamps, alternate ABBA/BAAB, inspect reference closure and include independent fixed-datum readings. Repeated B images are not independent remounts unless B was actually reseated. Preserve the separate rehome/power/remount groups and report per-cycle errors. These simulations do not predict real A350 repeatability.
+
+### Optics and mechanical loading: new qualification gates
+
+The [manufacturer laser specifications](https://wiki2.snapmaker.com/en/general/manual/technical_specifications_of_laser_module) give masses of 0.63 kg (10W) and 1.26 kg (40W), different housings, and different focus workflows. Therefore head-specific structural sag, cable load, tilt, approach direction, and work-plane Z may change after swaps; a passive corner fiducial cannot separate these effects across the bed. Keep head-specific geometry and weight conditions in the record; validate at distributed held-out points and two independently measured heights. Do not assume a camera-to-beam transform transfers across heads or heights.
+
+An illustrative pinhole lens at 100 mm object distance measures a 6 mm pin calibrated at that distance as about 5.970 mm if the pin moves 0.5 mm farther away: a ~30 um scale error before pixel noise. [Edmund Optics telecentricity](https://www.edmundoptics.com/knowledge-center/video/eo-imaging-lab/eo-imaging-lab-telecentricity) explains why object-space telecentric optics reduce perspective-related magnification variation over their rated range. Do not buy anything yet: first assess a fixed ordinary lens with a reference pin and known depth offsets. For example, a 20 mm horizontal field over 1920 pixels is 10.42 um/pixel; 5 um edge precision would require verified subpixel performance, not merely nominal resolution. Require an independent gauge, in-plane scale and multi-depth check before choosing a lens.
+
+**Next design decision:** use a removable fixed side-view backlit station and passive fiducials as the first prototype. Bottom view and timing I/O are optional expansion points. Implement report-only uncertainty, explicit UNKNOWN and raw-image/session provenance before considering compensation. The simulation above is independent of the existing dashboard models; no hardware data were acquired. No machine connection, commands, laser emission, spindle operation, flashing, purchases, releases or external messages.
