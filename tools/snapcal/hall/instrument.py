@@ -21,5 +21,5 @@ body += """
             ++snapcalCandidateCount;
 """
 shutil.copy(Path(__file__).with_name('observer.h'),p.with_name('observer.h'))
-p.write_text('#include <wirish_time.h>\n#include "observer.h"\n'+s[:a]+
+p.write_text(s[:a]+'#include <wirish_time.h>\n#include "observer.h"\n'+
              'static HallObserver snapcalObserver[2];\nvolatile uint32_t snapcalCandidateCount;\n'+body+s[b:])
