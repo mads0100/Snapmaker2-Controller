@@ -36,7 +36,7 @@ Review other forks, branches and historical issues before developing duplicate f
 - **Controller:** authoritative motion, limits, interlocks, probing, tool offsets, pause/stop and safe job execution.
 - **SnapModule:** universal ESP32-S3 accessory with protected sensor inputs, external CAN transceiver, USB-C diagnostics, local Wi-Fi setup, and a factory-compatible cable. Wi-Fi is not a motion-stop channel.
 - **SnapPrecision:** software personality for fixed tool setter, removable surface probe, later XYZ probe / reference artifact; physical switches and contact sensing first.
-- **Optical scanner / machine calibration:** removable USB camera head, existing H2C Vision Encoder plate as an experimental reference, independent verified XY/Z artifacts, optional line projectors and common coordinate model. Start with camera-only calibration and report-only correction maps; no CAN or firmware dependency unless safe stock motion proves unavailable.
+- **Optical scanner / machine calibration:** stock 10W laser camera + existing H2C Vision Encoder plate first, with the stock 1.6W camera for comparison; verified XY/Z references and report-only maps. Evaluate a permanent independent X/Z-carriage camera after stock trials for precision registration across head swaps; a fixed enclosure camera is optional for global view and a dedicated projector head is deferred. No new camera purchases, CAN changes or firmware dependency for first trials unless safe stock capture proves unavailable.
 - **CNC Workbench:** initially a small PC companion over existing USB serial G-code, with read-only diagnostics, job orchestration, CAM import and visualization. Use KiCad and pcb2gcode or other existing free CAM engines; do not rewrite CAD/CAM.
 - **Touchscreen:** preserve existing SSTP protocol and stock app behavior. Later integrate a native calibration workflow only after source licensing, build/install and recovery questions are resolved.
 
@@ -57,7 +57,7 @@ Controller reference: upstream commit [314c167](https://github.com/Snapmaker/Sna
 ## Milestones and acceptance gates
 
 ### M0 — Stock baseline (first priority)
-- [ ] Inventory A350 revision, controller/module/screen versions, 200W spindle, claimed 40W laser, rotary and enclosure/accessories actually present.
+- [ ] Inventory A350 revision, controller/module/screen versions, 200W spindle, owner-confirmed 1.6W, 10W and 40W laser modules, rotary and enclosure/accessories actually present.
 - [ ] Archive factory packages, hashes, source revisions, tools and exact build/package steps; determine proven recovery/downgrade route.
 - [ ] Reproduce stock controller and module builds. Record differences from deployed binaries; no claim of bit-for-bit identity without evidence.
 - [ ] Build screen only if permitted; investigate installer signing and recovery without installing.
@@ -68,10 +68,10 @@ Controller reference: upstream commit [314c167](https://github.com/Snapmaker/Sna
 ### M0A — Machine calibration (early priority; parallel with M1 after baseline inventory)
 
 - [ ] Measure H2C Vision Encoder plate footprint and obtain bench images; establish whether optical features and reference spacing are independently verifiable. Reuse plate intact, not as sole proof of absolute accuracy.
-- [ ] Build a removable camera-only prototype, calibrate optics and establish safe attended stock motion/capture. Disable machining energy sources; verify head compatibility and clearances before movement.
+- [ ] **Use existing 10W laser camera first**, with 1.6W camera as comparison. Inspect Luban's Wi-Fi photo request/retrieval path; obtain individual frames with verified position/capture pairing. Establish safe attended, non-emitting operation, no stock burn-pattern calibration on the H2C plate; verify compatibility and clearances before movement. Nominal $0 incremental camera budget; independent metric references may be needed.
 - [ ] Record XY repeatability, reversal hysteresis, homing variation, scale/squareness and spatial residuals. Use independently verified artifacts for absolute accuracy, held-out points, and uncertainty reporting.
 - [ ] Produce baseline and report-only candidate correction map; no firmware change or applied motion compensation. Calibration can reveal limits without promising correction.
-- [ ] Later add one/two low-power line projectors, independent Z references, rotary alignment and camera-to-tool offset measurement as qualified extensions. Keep the contact PCB probe and tool setter on the critical path.
+- [ ] Characterize 10W and 1.6W remount repeatability. Plan a rigid permanent camera on the X-moving/Z-travelling carriage (not on interchangeable toolheads), qualified for 40W/CNC clearance and per-tool offsets. Optional stationary enclosure camera for full-bed overview. Later add one/two low-power line projectors, independent Z references, rotary alignment and camera-to-tool offset measurement as qualified extensions. Keep the contact PCB probe and tool setter on the critical path.
 
 **Gate:** C0/C1 baseline evidence and declared uncertainty; no absolute accuracy claim without independent reference. See [scanner and calibration specification](SNAPCNC-SCANNER-CALIBRATION.md). Do not delay the PCB deliverable for full rotary scan/mesh development.
 
@@ -129,7 +129,7 @@ Work in separate branches and reviewable patches. No live machine flashing durin
 1. Confirm exact A350 hardware and firmware versions, preserve factory packages.
 2. Audit upstream/fork history, licensing and current bug reports.
 3. Reproduce stock builds and document the recovery path.
-4. Begin camera-only C0/C1 machine calibration and read-only USB diagnostics; passive CAN observation can proceed in parallel. Confirm safe stock motion before attended captures.
+4. Begin C0/C1 machine calibration using the existing 10W camera and H2C plate; inspect Luban Wi-Fi capture path, compare 1.6W camera and defer camera purchases. Read-only USB diagnostics and passive CAN observation can proceed in parallel. Confirm safe non-emitting stock motion/capture before attended tests.
 5. Scope native probe/tool setter and PCB mapping based on measured machine behavior. Expand scanner capability as time permits.
 
 The initial project remains paused pending the owner's go-ahead. This roadmap is a planning record, not an instruction to run or install anything.
