@@ -79,3 +79,23 @@ The assumed 0.025° RMS relative rotation alone contributes about 182 µm across
 ### Reusable hardware concept, unvalidated
 
 Keep the processing laser off for routine registration. Use a fixed camera to read durable, asymmetric head-mounted fiducials beside a fixed datum at the station. Establish the fiducial-to-beam transform separately and verify it periodically and after mechanical changes. Head markers cannot detect internal optical shifts. A single location cannot distinguish global axis rotation from local head pose. Check separated fixed bed references with an independent camera arrangement before relying on a stored map. Compare inferred and actual tool position over repeated swaps before accepting the proxy. No passive-marker detector, hardware control or Z compensation is implemented.
+
+
+## Optical tool inspection
+
+Start dashboard.py, scroll to Optical tool inspection, choose a flat end mill, scene and total indicated runout (0–200 µm), then click Inspect tool. Scrub the rotation slider. Download JSON before rerunning the emulator. The inspection object contains the 12 PNG pairs, truth and accepted measurements or a rejection reason.
+
+Bottom view measures the mean axis and twice the amplitude of the first circular harmonic of 12 equally spaced centroids. Side view estimates cutting diameter from near-peak silhouette widths and stick-out from collet face to tip. Input scales are 30 and 60 µm/pixel respectively. The simulator assumes perfect calibration, symmetric helical lobes, pure eccentricity, exact indexing and a fixed collet face. It omits perspective, tilt, vibration, lens distortion and calibration drift.
+
+Run python inspection_bench.py for 20 seeds per condition per tool. Nominal diameters vary ±25 µm, lengths ±0.4 mm and TIR from 0 to 80 µm. Mean absolute errors in µm, using radial distance for center:
+
+| Tool and scene | Diameter | Center | Length | TIR |
+| --- | ---: | ---: | ---: | ---: |
+| 3.175 clean | 2.95 | 0.29 | 2.60 | 0.35 |
+| 3.175 blur + debris | 7.06 | 7.14 | 2.07 | 0.58 |
+| 3.175 corrected | 6.82 | 0.34 | 2.12 | 0.52 |
+| 6 clean | 2.90 | 0.23 | 2.65 | 0.22 |
+| 6 blur + debris | 3.25 | 14.32 | 6.46 | 0.27 |
+| 6 corrected | 2.45 | 0.30 | 2.98 | 0.37 |
+
+The corrected scene reuses the dirty images and estimates a linear light gradient from clear borders. Images show raw pixels. Disconnected debris is ignored. The narrow attached chip example and no-contrast case should block output. This heuristic cannot identify every contaminant. These values characterize synthetic image processing only. A first physical trial can use a backlit side view alone for length and diameter. No machine connection is needed.
