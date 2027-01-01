@@ -29,6 +29,16 @@
 <table style="width:100%;text-align:right;font-size:13px"><thead><tr><th>XY (µm)</th><th>RMS</th><th>P95</th><th>Worst</th></tr></thead><tbody id="comparison"></tbody></table>
 <p>RMS combines all checks. P95 covers 95% of swap RMS values. Worst is the largest single miss.</p>
 <p id="assume"></p><small>Bed marks alone cannot locate a replacement tool. Tool measurements assume an independent way to locate the beam or bit. XY only · No Z clearance or cutting loads.</small></div></div></article>
+<article><h2>Corner station · <span id="stationHead"></span></h2>
+<div class="controls"><label>Frame angle <select id="rotation"><option value="drift">Drift (σ 0.025°)</option><option value="stable">Stable (0°)</option></select></label>
+<label>Map <select id="layout"><option value="single">Single station</option><option value="four">Four references</option></select></label></div>
+<div class="maps"><div style="min-width:0"><div id="field" style="display:grid;grid-template-columns:repeat(9,1fr);gap:2px"></div>
+<div class="legend">0 μm<div class="bar"></div>250+ μm</div>
+<output id="probe"></output></div>
+<div style="min-width:0"><h3>Distance penalty · XY RMS (μm)</h3>
+<table style="width:100%;text-align:right;font-size:14px"><thead><tr><th>Location</th><th>Single</th><th>Four</th></tr></thead><tbody id="locations"></tbody></table>
+<p id="loss"></p><p>S = station (300, 20) mm · F = far corner (20, 330) mm. Tap a cell for pointwise RMS and 95th percentile across 1,000 swaps. Same scale for both maps.</p>
+<small>Virtual 320 × 350 mm bed with 20 mm inset. Single station measures translation only. Four references use a rigid fit on the original 200 mm square. Uses the head above, independently of the vector map controls. Sensor noise is assumed.</small></div></div></article>
 </section><footer>Synthetic data only. This page has no Snapmaker connection or motion controls.</footer></main>
 <script>
 const $=id=>document.getElementById(id), f=(n,k=2)=>n.toFixed(k), um=n=>f(n*1000,1)+' μm';
@@ -43,7 +53,25 @@ function canvas(id){
  c.fillText('X (mm)',250,395);c.save();c.translate(24,185);c.rotate(-Math.PI/2);c.fillText('Y (mm)',0,0);c.restore()}
  return c
 }
+function stationView(){
+ if(!data||busy)return;
+ const name=$('head').value,d=data.swaps.heads[name].station[$('rotation').value],v=d[$('layout').value];
+ $('stationHead').textContent=name;
+ const inspect=i=>$('probe').textContent=d.x[i%9]+', '+d.y[Math.floor(i/9)]+' mm · RMS '+um(v.rms[i])+' · P95 '+um(v.p95[i]);
+ $('field').replaceChildren();
+ for(let j=8;j>=0;j--)for(let i=9*j;i<9*j+9;i++){
+ const b=document.createElement('button'),t=v.rms[i]/.25;
+ b.style.cssText='padding:0;min-width:0;width:100%;height:auto;aspect-ratio:1;border:0;border-radius:3px;background:'+color(t)+';color:'+(t>.55?'#102938':'white');
+ b.textContent=i===8?'S':i===72?'F':'';
+ b.setAttribute('aria-label','Point '+i+' RMS '+um(v.rms[i]));
+ b.onclick=b.onfocus=b.onmouseenter=()=>inspect(i);$('field').append(b)}
+ inspect(72);
+ $('locations').innerHTML=[[8,'Station'],[40,'Center'],[72,'Far corner']].map(([i,label])=>'<tr><td style="padding:8px">'+label+'</td><td>'+f(d.single.rms[i]*1000,1)+'</td><td>'+f(d.four.rms[i]*1000,1)+'</td></tr>').join('');
+ $('loss').textContent='Single station · Far minus near RMS '+um(d.single.rms[72]-d.single.rms[8])+' over 418 mm.';
+}
+$('rotation').oninput=$('layout').oninput=stationView;
 function swapView(){
+ stationView();
  if(!data||busy)return;
  const d=data.swaps,name=$('head').value,h=d.heads[name],k=+$('refs').value,m=$('method').value;
  $('target').textContent=name;
