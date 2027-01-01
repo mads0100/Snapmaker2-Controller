@@ -37,7 +37,17 @@ def render(rng, diameter, length, flutes, angle, cx, cy, scene):
         if scene == 'blocked':
             a[:] = 110
         return np.clip(a,0,255).astype('uint8')
+    if scene == 'chip':
+        j = np.searchsorted(z,length)
+        side[j-3:j+10,90:102] = 1
     return image(bottom), image(side)
+
+
+def flatten(a):
+    # Estimate a horizontal lighting ramp from unoccupied border strips.
+    w = a.shape[1]
+    slope = (np.median(a[:,-6:])-np.median(a[:,:6]))/(w-6)
+    return a.astype(float)-slope*(np.arange(w)-(w-1)/2)
 
 
 def measure(frames):
@@ -66,6 +76,8 @@ def measure(frames):
             raise ValueError('Invalid side silhouette')
         # Interpolate threshold crossings along the central tip and both edges.
         j = tip[-1]
+        if widths[j-2] < .5*np.median(widths[j-70:j-15]):
+            raise ValueError('Narrow tip protrusion · inspect for debris or unexpected geometry')
         line = side[:,88:104].mean(axis=1)
         if line[j+1] <= line[j]:
             raise ValueError('Indistinct tip')
@@ -100,7 +112,7 @@ def encode(a):
 
 def inspect(seed, tool, scene, tir_um, pictures=True):
     if (type(seed)!=int or not 0<=seed<=999999 or tool not in TOOLS
-            or scene not in ('clean','haze','blocked') or type(tir_um)!=int or not 0<=tir_um<=200):
+            or scene not in ('clean','haze','corrected','blocked','chip') or type(tir_um)!=int or not 0<=tir_um<=200):
         raise ValueError('Invalid inspection request')
     rng = np.random.default_rng(seed)
     diameter,length,flutes = TOOLS[tool]
@@ -113,12 +125,13 @@ def inspect(seed, tool, scene, tir_um, pictures=True):
     frames = []
     for a in phase+np.arange(N)*2*np.pi/N:
         offset = truth['tir']/2*np.exp(1j*a)
-        frames.append(render(rng,diameter,length,flutes,a,x+offset.real,y+offset.imag,scene))
+        frames.append(render(rng,diameter,length,flutes,a,x+offset.real,y+offset.imag,"haze" if scene=="corrected" else scene))
     result = dict(seed=seed,tool=tool,scene=scene,truth=truth,units='mm',synthetic=True)
     if pictures:
         result['views'] = [[encode(b),encode(s)] for b,s in frames]
     try:
-        estimated, centers = measure(frames)
+        inputs = [(flatten(b),flatten(s)) for b,s in frames] if scene=="corrected" else frames
+        estimated, centers = measure(inputs)
     except ValueError as exc:
         return dict(result,blocked=str(exc))
     return dict(result,estimated=estimated,centers=centers,
