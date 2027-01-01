@@ -70,9 +70,9 @@ Keep maps in workpiece coordinates, not G92 or transient work offset, motor step
 
 For CNC transition where actual platform must be changed, do not assume same fixture frame: use a positively located transferable pallet/fixture and independently register plus verify stock and Z in new setup, or re-scan. Optical height maps do not replace the contact probe for shallow PCB isolation milling.
 
-### Why permanent carriage camera is valuable
+### Why an independent or transferable camera is valuable
 
-The 10W camera leaves with the head. A camera rigidly mounted to the X/Z-moving carriage can observe the same fiducials independently of installed CNC/40W tool. It can re-establish XY registration every reboot; it does not replace direct beam-offset, focus-height or bit-length checks. A fixed enclosure camera may serve for overview and coarse registration, but account for Y moving bed, height-dependent parallax, resolution and occlusion. A simple fixture or calibrated temporary camera may prove the workflow before buying the permanent camera.
+The 10W camera leaves with the head. A camera rigidly mounted to the X/Z-moving carriage can observe the same fiducials independently of installed CNC/40W tool. It can re-establish XY registration every reboot; it does not replace direct beam-offset, focus-height or bit-length checks. A fixed enclosure camera may serve for overview and coarse registration, but account for Y moving bed, height-dependent parallax, resolution and occlusion. Given the owner's narrow carriage plate, a transferable USB sidecar with toolhead-specific rigid mounts is now the preferred candidate after stock 10W software validation; the permanent carriage camera remains an alternate. Re-establish the camera and tool transform after each transfer. A simple fixture or calibrated temporary camera may prove the workflow before buying new hardware. See [software-first tool-offset and future calibration station design](SNAPCNC-TOOL-OFFSET-CALIBRATION.md).
 
 ## 4. Error budget / first acceptance demonstration
 
