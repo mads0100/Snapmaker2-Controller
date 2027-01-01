@@ -1,0 +1,32 @@
+"""CI smoke test with the runner's installed Chrome."""
+import threading
+from playwright.sync_api import sync_playwright
+from dashboard import server
+
+with server() as http, sync_playwright() as p:
+    threading.Thread(target=http.serve_forever,daemon=True).start()
+    browser=p.chromium.launch(channel="chrome")
+    page=browser.new_page(viewport={"width":1200,"height":1100})
+    errors=[]
+    page.on("pageerror",lambda e: errors.append(str(e)))
+    page.goto("http://"+http.host)
+    page.wait_for_selector("#results")
+    assert "400 cells" in page.inner_text("#state")
+    page.screenshot(path="results/dashboard.png",full_page=True)
+    for name in ("home","mode","direction","view"):
+        page.select_option("#"+name,index=1)
+    page.locator("#angle").press("ArrowRight")
+    page.locator("#xy").hover()
+    assert "ΔX" in page.inner_text("#xyinfo")
+    page.screenshot(path="results/relief.png",full_page=True)
+    page.select_option("#fault",index=1)
+    page.click("#run")
+    page.wait_for_function("document.querySelector('#state').innerText.includes('Blocked')")
+    with page.expect_download() as download:
+        page.click("#download")
+    assert download.value.suggested_filename.endswith(".json")
+    page.set_viewport_size({"width":390,"height":850})
+    assert page.evaluate("document.body.scrollWidth") <= 390
+    assert not errors,errors
+    browser.close()
+    http.shutdown()
