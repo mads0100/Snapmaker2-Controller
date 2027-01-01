@@ -6,13 +6,14 @@ from swaps import station_map, trials
 class Station(unittest.TestCase):
     def test_angle_lever_arm(self):
         r = np.array([[np.exp(1j*.001)]])
-        m = station_map(r,2j,0,0,(r,2j))
+        shift = (1-r)*(150-140j)  # Rotate about the station itself
+        m = station_map(r,shift,0,0,(r,shift))
         self.assertAlmostEqual(m['single']['rms'][72],abs(r.item()-1)*np.hypot(280,310))
         self.assertAlmostEqual(max(m['four']['rms']),0)
         self.assertLess(m['single']['rms'][8],.001)
 
     def test_translation(self):
-        m = station_map(1,1+2j,0,0,(1,1+2j))
+        m = station_map(np.ones((1,1)),1+2j,0,0,(1,1+2j))
         self.assertEqual(max(m['single']['rms']),0)
 
     def test_paired(self):
