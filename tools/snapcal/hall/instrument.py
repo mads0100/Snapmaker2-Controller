@@ -13,7 +13,7 @@ body = body.replace('unsigned int uwStep = GET_HALL_STATE;',
                     'unsigned int uwStep = GET_HALL_STATE;\n    const uint8_t rawHall = uwStep;')
 body += """
     // Observe after commutation. Memory only. No external signal.
-    const uint32_t now = micros();
+    const uint32_t now = snapcalMicros();
     const bool active = p_blcd_motor_dev_->BldcGetMotorState() == RUN && bldc_self_test_step == SELF_TEST_IDLE;
     const bool external = line >= 3 && line <= 5;
     for (unsigned d = 0; d < 2; ++d)
@@ -21,5 +21,7 @@ body += """
             ++snapcalCandidateCount;
 """
 shutil.copy(Path(__file__).with_name('observer.h'),p.with_name('observer.h'))
-p.write_text(s[:a]+'#include <wirish_time.h>\n#include "observer.h"\n'+
+p.write_text(s[:a]+'extern uint32_t snapcalMicros();\n#include "observer.h"\n'+
              'static HallObserver snapcalObserver[2];\nvolatile uint32_t snapcalCandidateCount;\n'+body+s[b:])
+
+p.with_name("snapcal_clock.cpp").write_text('#include <wirish_time.h>\n#include <stdint.h>\nuint32_t snapcalMicros() { return micros(); }\n')
