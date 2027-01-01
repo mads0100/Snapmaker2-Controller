@@ -36,7 +36,7 @@ Review other forks, branches and historical issues before developing duplicate f
 - **Controller:** authoritative motion, limits, interlocks, probing, tool offsets, pause/stop and safe job execution.
 - **SnapModule:** universal ESP32-S3 accessory with protected sensor inputs, external CAN transceiver, USB-C diagnostics, local Wi-Fi setup, and a factory-compatible cable. Wi-Fi is not a motion-stop channel.
 - **SnapPrecision:** software personality for fixed tool setter, removable surface probe, later XYZ probe / reference artifact; physical switches and contact sensing first.
-- **Optical scanner / machine calibration:** stock 10W laser camera + existing H2C Vision Encoder plate first, with the stock 1.6W camera for comparison; verified XY/Z references and report-only maps. Evaluate a permanent independent X/Z-carriage camera after stock trials for precision registration across head swaps; a fixed enclosure camera is optional for global view and a dedicated projector head is deferred. No new camera purchases, CAN changes or firmware dependency for first trials unless safe stock capture proves unavailable.
+- **Optical scanner / machine calibration:** stock 10W laser camera + existing H2C Vision Encoder plate first; stock 10W autofocus point triangulation for experimental Z surface mapping, with the stock 1.6W camera for comparison; verified XY/Z references and report-only maps. Evaluate a permanent independent X/Z-carriage camera after stock trials for precision registration across head swaps; a fixed enclosure camera is optional for global view and a dedicated projector head is deferred. No new camera purchases, CAN changes or firmware dependency for first trials unless safe stock capture proves unavailable.
 - **CNC Workbench:** initially a small PC companion over existing USB serial G-code, with read-only diagnostics, job orchestration, CAM import and visualization. Use KiCad and pcb2gcode or other existing free CAM engines; do not rewrite CAD/CAM.
 - **Touchscreen:** preserve existing SSTP protocol and stock app behavior. Later integrate a native calibration workflow only after source licensing, build/install and recovery questions are resolved.
 
@@ -72,6 +72,8 @@ Controller reference: upstream commit [314c167](https://github.com/Snapmaker/Sna
 - [ ] Record XY repeatability, reversal hysteresis, homing variation, scale/squareness and spatial residuals. Use independently verified artifacts for absolute accuracy, held-out points, and uncertainty reporting.
 - [ ] Produce baseline and report-only candidate correction map; no firmware change or applied motion compensation. Calibration can reveal limits without promising correction.
 - [ ] Characterize 10W and 1.6W remount repeatability. Plan a rigid permanent camera on the X-moving/Z-travelling carriage (not on interchangeable toolheads), qualified for 40W/CNC clearance and per-tool offsets. Optional stationary enclosure camera for full-bed overview. Later add one/two low-power line projectors, independent Z references, rotary alignment and camera-to-tool offset measurement as qualified extensions. Keep the contact PCB probe and tool setter on the critical path.
+
+- [ ] **Stock optical Z and cold head-transfer extension:** verify the existing 10W material thickness API on independently characterized matte surfaces; store a workpiece-relative height map and qualify re-registration after the required unplugged 10W → 40W swap before attempting focus compensation. See [pinned source findings, API inventory and cold-transfer protocol](SNAPCNC-STOCK-OPTICS-TOOL-TRANSFER.md). Never reuse prior live machine coordinates after power loss. Defer new depth optics until the stock system's limits are measured.
 
 **Gate:** C0/C1 baseline evidence and declared uncertainty; no absolute accuracy claim without independent reference. See [scanner and calibration specification](SNAPCNC-SCANNER-CALIBRATION.md). Do not delay the PCB deliverable for full rotary scan/mesh development.
 
@@ -112,7 +114,7 @@ Controller reference: upstream commit [314c167](https://github.com/Snapmaker/Sna
 **Gate:** repeatable coupon and at least one working, validated circuit board; no production claims from an unqualified prototype.
 
 ### M5 — Productization and broader distribution (deferred)
-- Extend qualified shared calibration into laser focus compensation on measured opaque surfaces, camera-assisted registration, rotary scanning and scan-to-H2C reproduction. Transparent/glossy material measurement and engraving compatibility require separate qualification.
+- Extend qualified shared calibration into laser focus compensation on measured opaque surfaces, camera-assisted registration, rotary scanning and scan-to-H2C reproduction. First show a non-emitting, re-registered 40W path following a stock 10W surface map across a cold swap. Transparent/glossy material measurement and engraving compatibility require separate qualification.
 - Document plug-and-play accessory SDK, versioned protocol and PCB/enclosure design.
 - Extend probe routines to XYZ, reference-block calibration, rotary centering; measure benefits before implementing compensation. Review adaptive machining telemetry only after basic CNC reliability.
 - Native touchscreen controls if licensing and install/recovery allow; otherwise independently authored companion.
