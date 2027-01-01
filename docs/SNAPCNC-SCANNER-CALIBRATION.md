@@ -16,7 +16,7 @@ First deliverable remains the AstroFlat PCB. Vision calibration is an enabling c
 
 ## 2. Head architecture and provisional BOM
 
-The first instrument is the owner's existing 10W laser camera, not a custom head. After baseline testing, prefer a rigid **permanent camera mounted to the X-moving carriage**, independent of the removable laser/CNC toolhead, if clearance permits. It moves in X and Z with the carriage; the A350's Y axis moves the bed. No need for the camera to be on the toolhead itself. The removable optical scanning head remains a later option. For new cameras, prefer independent USB to the host PC: no custom CAN identity, firmware flash, touchscreen work or ESP32 image processing needed.
+The first instrument is the owner's existing 10W laser camera and built-in autofocus point triangulation system, not a custom head. See [pinned source findings, stock Z measurement and cold toolhead transfer](SNAPCNC-STOCK-OPTICS-TOOL-TRANSFER.md). After baseline testing, prefer a rigid **permanent camera mounted to the X-moving carriage**, independent of the removable laser/CNC toolhead, if clearance permits. It moves in X and Z with the carriage; the A350's Y axis moves the bed. No need for the camera to be on the toolhead itself. The removable optical scanning head remains a later option. For new cameras, prefer independent USB to the host PC: no custom CAN identity, firmware flash, touchscreen work or ESP32 image processing needed.
 
 | Item | Design preference | Rough US prototype cost |
 | --- | --- | ---: |
@@ -47,7 +47,7 @@ Design the permanent carriage bracket after surveying the actual A350, quick-swa
 
 ### Tool swap coordinate registration
 
-Maintain a shared machine geometric calibration (qualified per region/load/temperature) and independent camera-to-carriage, camera-to-tool and tool-center transforms. Save workpiece registration in machine coordinates, not image pixels or active tool coordinates. After any head swap, confirm machine position/homing, use fixed reference features or appropriate probe/aiming procedure to verify each tool offset and Z length/focus, check clearance, and confirm workpiece has not moved. Do not assume the stock 10W mount and 40W/CNC mount share the same center. CNC forces and tool mass can introduce additional errors not captured by no-load optical mapping. Verify results per tool mode before applying correction. A permanent carriage camera can verify registration without reinstalling the 10W, but cannot alone measure a new bit length or actual focused beam centroid.
+Maintain a shared machine geometric calibration (qualified per region/load/temperature) and independent camera-to-carriage, camera-to-tool and tool-center transforms. Save workpiece registration in machine coordinates, not image pixels or active tool coordinates. After each mandated power-off/unplug head swap, invalidate the old live motion epoch, home on reconnect, re-register the fixture/workpiece from physical XY fiducials and an independent Z reference, then confirm machine position/homing, use fixed reference features or appropriate probe/aiming procedure to verify each tool offset and Z length/focus, check clearance, and confirm workpiece has not moved. Do not assume the stock 10W mount and 40W/CNC mount share the same center. CNC forces and tool mass can introduce additional errors not captured by no-load optical mapping. Verify results per tool mode before applying correction. A permanent carriage camera can verify registration without reinstalling the 10W, but cannot alone measure a new bit length or actual focused beam centroid.
 
 ### Stock camera feasibility (C0a, zero-new-hardware first)
 
@@ -96,7 +96,11 @@ Important limitation: a visually consistent grid is not necessarily a traceable 
 - Fit simplest supported correction model (rigid/affine before bounded residual mesh). Reserve independent points, approach directions and ideally reference artifact for validation. No extrapolation outside qualified region; do not pretend a static map fixes non-repeatable backlash or lost steps.
 - Report baseline and predicted corrected errors, not a claim of applied correction. Initially keep the correction map offline and report-only.
 
-### C2 — Z / light plane and rotary calibration
+### C2-stock — Z measurement before custom depth optics
+
+The screen source includes a point-thickness endpoint using the 10W autofocus assist emitter and a two-height optical calibration. Validate on independent matte reference steps before converting readings into workpiece-relative height maps. See [source and transfer specification](SNAPCNC-STOCK-OPTICS-TOOL-TRANSFER.md) for API limitations, hardcoded movement, failure risks and cold swap re-registration. Do not use the Vision Encoder plate for assist-emitter tests. Do not assume a saved map survives power loss without re-establishing physical XY/Z registration.
+
+### C2 — Z / light plane and rotary calibration (custom optical hardware deferred)
 
 - Replace Bambu plate with suitable independently characterized matte reference plane and step-height/gauge-block reference fixtures. Do not illuminate reflective gauge blocks directly if unsafe/unreliable; use a characterized matte transfer fixture where appropriate.
 - Calibrate each projector plane against camera with multiple known poses/heights; record working volume and line confidence; use withheld steps to validate Z error.
