@@ -40,13 +40,13 @@
 <p id="loss"></p><p>S = station (300, 20) mm · F = far corner (20, 330) mm. Tap a cell for pointwise RMS and 95th percentile across 1,000 swaps. Same scale for both maps.</p>
 <small>Virtual 320 × 350 mm bed with 20 mm inset. Single station measures translation only. Four references use a rigid fit on the original 200 mm square. Uses the head above, independently of the vector map controls. Sensor noise is assumed.</small></div></div></article>
 <article id="inspection"><h2>Optical tool inspection</h2>
-<p>Two virtual cameras · 12 indexed views · flat end mills · independent of the swap simulation</p>
+<p>Two virtual cameras · 12 idealized indexed views · flat end mills · independent of the swap simulation</p>
 <div class="controls">
 <select aria-label="Cutter" id="cutter"><option value="small">3.175 mm · 2 flutes</option><option value="large">6 mm · 4 flutes</option></select>
 <select aria-label="Lighting" id="scene"><option value="clean">Clean</option><option value="haze">Blur + debris</option><option value="corrected">Same debris + light correction</option><option value="chip">Chip on tip</option><option value="blocked">No contrast</option></select>
 <label>TIR (μm) <input type="number" min="0" max="200" value="40" id="tir" required></label>
 <button id="inspect">Inspect tool</button></div>
-<p id="istate" role="status">Uses the last completed emulator seed. Nominal sizes vary slightly per seed.</p>
+<p id="istate" role="status">Uses the last completed emulator seed. Select Clean for the stopped spindle and gate comparison.</p>
 <div hidden id="photos">
 <div style="display:flex;gap:10px;align-items:center;justify-content:center">
 <div style="width:49%">End face<img id="bottom" alt="Bottom silhouette" style="display:block;width:100%"></div>
@@ -54,6 +54,13 @@
 <label>Rotation <input id="frame" type="range" min="0" max="11" value="0" style="width:55%"><span id="degrees"></span></label>
 <div id="metrology"><table style="width:100%;text-align:right;font-size:13px"><thead><tr><th>Metric</th><th>True mm</th><th>Est. mm</th><th>Δ μm</th></tr></thead><tbody id="measurements"></tbody></table>
 <p id="radial"></p></div></div>
+<div id="gates" hidden>
+<h3>Stopped spindle vs simulated rotations</h3>
+<p>Single stop is the baseline. One gate section measures projected width, which may miss the widest flute. The side camera sees a longer section. Neither can identify the spindle axis or runout from one pose.</p>
+<label>Gate model <select id="gmodel"><option value="nominal">Illustrative noise</option><option value="ideal">Perfect switching</option></select></label>
+<table style="width:100%;text-align:right;font-size:12px"><thead><tr><th>Miss (μm)</th><th>Dia.</th><th>Length</th><th>XY</th><th>TIR</th></tr></thead><tbody id="grows"></tbody></table>
+<p>Absolute error · XY is radial. A dash means unobservable. Random rows assume separate stationary poses at unknown angles. Indexed camera results require known angles. Neither multi-pose mode is verified on the A350.</p>
+<small>Two perpendicular gates. Noise model in μm: switch σ 5, motion σ 8, datum σ 8, step 5, inward bias 4. No live controls.</small></div>
 <small>XY is the spindle axis relative to the image center. Length starts at the collet face. TIR is twice the modeled eccentricity. Ideal scale and orthographic optics. No hardware calibration.</small></article>
 </section><footer>Synthetic data only. This page has no Snapmaker connection or motion controls.</footer></main>
 <script>
@@ -69,7 +76,20 @@ function canvas(id){
  c.fillText('X (mm)',250,395);c.save();c.translate(24,185);c.rotate(-Math.PI/2);c.fillText('Y (mm)',0,0);c.restore()}
  return c
 }
+function gateTable(){
+ const r=data.inspection;
+ $('gates').hidden=!r.gates;
+ if(!r.gates)return;
+ const g=r.gates[$('gmodel').value];
+ const fmt=x=>Number.isFinite(x)?f(1000*Math.abs(x),1):'—';
+ $('grows').innerHTML=[['Camera · stop',r.stopped_camera],['Gates · stop',g[1].estimated],['Gates · 12 random',g[12].estimated],['Gates · 48 random',g[48].estimated],['Camera · 12 indexed',r.estimated]].map(([name,e])=>{
+ const d=k=>e[k]-r.truth[k];
+ return '<tr><td style="padding:6px 0">'+name+'</td>'+[d('diameter'),d('length'),Math.hypot(d('x'),d('y')),d('tir')].map(v=>'<td>'+fmt(v)+'</td>').join('')+'</tr>'
+ }).join('');
+}
+$('gmodel').oninput=gateTable;
 function clearTool(){
+ $("gates").hidden=true;
  if(data)delete data.inspection;
  $('photos').hidden=true;$('istate').textContent='Select Inspect tool to measure 12 views.';
 }
@@ -91,9 +111,9 @@ $('inspect').onclick=async()=>{
  if(!res.ok)throw Error('Inspection failed · HTTP '+res.status);
  const r=data.inspection=await res.json();
  $('frame').value=0;frame();$('photos').hidden=false;
- $('metrology').hidden=!!r.blocked;
+ gateTable(); $('metrology').hidden=!!r.blocked;
  if(r.blocked){$('istate').textContent='Blocked · '+r.blocked;return}
- $('istate').textContent='Measured · seed '+r.seed+' · signed error = estimate minus truth';
+ $('istate').textContent='Ideal indexed camera · seed '+r.seed+' · signed error = estimate minus truth';
  const labels={diameter:'Diameter',length:'Length',x:'Axis X',y:'Axis Y',tir:'Runout TIR'};
  $('measurements').innerHTML=Object.keys(labels).map(k=>'<tr><td style="padding:6px 0">'+labels[k]+'</td><td>'+f(r.truth[k],4)+'</td><td>'+f(r.estimated[k],4)+'</td><td>'+f(r.error_um[k],2)+'</td></tr>').join('');
  $('radial').textContent='XY center miss · '+f(Math.hypot(r.error_um.x,r.error_um.y),2)+' μm';
