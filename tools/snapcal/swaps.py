@@ -40,6 +40,8 @@ def trials(seed, n=1000):
     seating = noise(1)
     read = noise(1,8)
     repeat = noise(.005,len(q))
+    check_noise = noise(.005,81)
+    station_read = noise(1)
     out = dict(count=n, checks=(CHECK+CENTER).tolist(), refs=(REF+CENTER).tolist(),
                units="mm", heads={})
     for head, mount, measurement in [('40W',.10,.030),('CNC',.15,.015)]:
@@ -55,5 +57,27 @@ def trials(seed, n=1000):
             results[str(k)] = dict(
                 bed=evaluate(*fit(x[:k], marks[:,:k])),
                 tool=evaluate(*fit(x[:k], observed[:,:k])))
+        results['station'] = {}
+        for label, angle in [('drift',rotation),('stable',np.ones_like(rotation))]:
+            ref = angle*x[:4] + shift + measurement*read[:,:4]
+            results['station'][label] = station_map(
+                angle, shift, measurement*station_read, check_noise, fit(x[:4],ref))
         out['heads'][head] = results
     return out
+
+
+def station_map(rotation, shift, reading_error, placement, fit4):
+    """One local translation vs four-point rigid fit on identical check moves."""
+    xs = np.linspace(20,300,9)
+    ys = np.linspace(20,330,9)
+    q = (xs[None,:]+1j*ys[:,None]).ravel() - complex(*CENTER)
+    anchor = q[8]
+
+    def score(r,t):
+        error = abs(rotation*((q-t)/r) + shift + placement - q)
+        return dict(rms=np.sqrt(np.mean(error**2,axis=0)).tolist(),
+                    p95=np.percentile(error,95,axis=0).tolist())
+
+    offset = rotation*anchor + shift + reading_error - anchor
+    return dict(x=xs.tolist(), y=ys.tolist(), single=score(1,offset),
+                four=score(*fit4))
