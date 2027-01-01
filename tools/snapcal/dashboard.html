@@ -39,6 +39,22 @@
 <table style="width:100%;text-align:right;font-size:14px"><thead><tr><th>Location</th><th>Single</th><th>Four</th></tr></thead><tbody id="locations"></tbody></table>
 <p id="loss"></p><p>S = station (300, 20) mm · F = far corner (20, 330) mm. Tap a cell for pointwise RMS and 95th percentile across 1,000 swaps. Same scale for both maps.</p>
 <small>Virtual 320 × 350 mm bed with 20 mm inset. Single station measures translation only. Four references use a rigid fit on the original 200 mm square. Uses the head above, independently of the vector map controls. Sensor noise is assumed.</small></div></div></article>
+<article id="inspection"><h2>Optical tool inspection</h2>
+<p>Two virtual cameras · 12 indexed views · flat end mills · independent of the swap simulation</p>
+<div class="controls">
+<select aria-label="Cutter" id="cutter"><option value="small">3.175 mm · 2 flutes</option><option value="large">6 mm · 4 flutes</option></select>
+<select aria-label="Lighting" id="scene"><option value="clean">Clean</option><option value="haze">Blur + debris</option><option value="blocked">No contrast</option></select>
+<label>TIR (μm) <input type="number" min="0" max="200" value="40" id="tir" required></label>
+<button id="inspect">Inspect tool</button></div>
+<p id="istate" role="status">Uses the last completed emulator seed. Nominal sizes vary slightly per seed.</p>
+<div hidden id="photos">
+<div style="display:flex;gap:10px;align-items:center;justify-content:center">
+<div style="width:49%">End face<img id="bottom" alt="Bottom silhouette" style="display:block;width:100%"></div>
+<div style="width:33%">Profile<img id="side" alt="Side silhouette" style="display:block;width:100%"></div></div>
+<label>Rotation <input id="frame" type="range" min="0" max="11" value="0" style="width:55%"><span id="degrees"></span></label>
+<div id="metrology"><table style="width:100%;text-align:right;font-size:13px"><thead><tr><th>Metric</th><th>True mm</th><th>Est. mm</th><th>Δ μm</th></tr></thead><tbody id="measurements"></tbody></table>
+<p id="radial"></p></div></div>
+<small>XY is the spindle axis relative to the image center. Length starts at the collet face. TIR is twice the modeled eccentricity. Ideal scale and orthographic optics. No hardware calibration.</small></article>
 </section><footer>Synthetic data only. This page has no Snapmaker connection or motion controls.</footer></main>
 <script>
 const $=id=>document.getElementById(id), f=(n,k=2)=>n.toFixed(k), um=n=>f(n*1000,1)+' μm';
@@ -53,6 +69,36 @@ function canvas(id){
  c.fillText('X (mm)',250,395);c.save();c.translate(24,185);c.rotate(-Math.PI/2);c.fillText('Y (mm)',0,0);c.restore()}
  return c
 }
+function clearTool(){
+ if(data)delete data.inspection;
+ $('photos').hidden=true;$('istate').textContent='Select Inspect tool to measure 12 views.';
+}
+for(const id of ['scene','cutter','tir'])$(id).oninput=clearTool;
+function frame(){
+ const r=data.inspection,i=+$('frame').value;
+ $('bottom').src=r.views[i][0];$('side').src=r.views[i][1];
+ $('degrees').textContent=i*30+'°';
+}
+$('frame').oninput=frame;
+$('inspect').onclick=async()=>{
+ if(busy||!$('tir').value||!$('tir').checkValidity()){ $('tir').reportValidity();return }
+ clearTool();busy=true;
+ const controls=['run','inspect','scene','cutter','tir','download'];
+ controls.forEach(k=>$(k).disabled=true);
+ $('istate').textContent='Rendering and measuring 24 images…';
+ try{
+ const res=await fetch('/inspect',{method:'POST',headers:{'X-SnapCal':'__KEY__','Content-Type':'application/json'},body:JSON.stringify({seed:data.summary.seed,tool:$('cutter').value,scene:$('scene').value,tir:+$('tir').value})});
+ if(!res.ok)throw Error('Inspection failed · HTTP '+res.status);
+ const r=data.inspection=await res.json();
+ $('frame').value=0;frame();$('photos').hidden=false;
+ $('metrology').hidden=!!r.blocked;
+ if(r.blocked){$('istate').textContent='Blocked · '+r.blocked;return}
+ $('istate').textContent='Measured · seed '+r.seed+' · signed error = estimate minus truth';
+ const labels={diameter:'Diameter',length:'Length',x:'Axis X',y:'Axis Y',tir:'Runout TIR'};
+ $('measurements').innerHTML=Object.keys(labels).map(k=>'<tr><td style="padding:6px 0">'+labels[k]+'</td><td>'+f(r.truth[k],4)+'</td><td>'+f(r.estimated[k],4)+'</td><td>'+f(r.error_um[k],2)+'</td></tr>').join('');
+ $('radial').textContent='XY center miss · '+f(Math.hypot(r.error_um.x,r.error_um.y),2)+' μm';
+ }catch(err){$('istate').textContent=err.message}finally{busy=false;controls.forEach(k=>$(k).disabled=false)}
+};
 function stationView(){
  if(!data||busy)return;
  const name=$('head').value,d=data.swaps.heads[name].station[$('rotation').value],v=d[$('layout').value];
@@ -129,7 +175,7 @@ $('form').onsubmit=async e=>{
  $('state').className='';$('state').textContent='Simulating camera captures and checking surface heights…';
  try{const res=await fetch('/simulate',{method:'POST',headers:{'X-SnapCal':'__KEY__','Content-Type':'application/json'},body:JSON.stringify({seed:Number($('seed').value),missing:!!$('fault').selectedIndex})});
  if(!res.ok)throw Error('Run failed (HTTP '+res.status+'). Check the local server.');
- data=await res.json();const s=data.summary;
+ data=await res.json();clearTool();const s=data.summary;
  $('state').className=s.blocked_cells?'warn':'';$('state').textContent='Seed '+s.seed+' · '+(s.blocked_cells?'Blocked — '+s.blocked_cells+' cells border a missing sample.':'Simulation complete · All 400 cells checked.');
  $('results').hidden=false;$('download').disabled=false;busy=false;render()
  }catch(err){$('state').textContent=err.message;$('state').className='warn'}finally{busy=false;$('run').disabled=false}
