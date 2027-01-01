@@ -43,7 +43,7 @@
 <p>Two virtual cameras · 12 indexed views · flat end mills · independent of the swap simulation</p>
 <div class="controls">
 <select aria-label="Cutter" id="cutter"><option value="small">3.175 mm · 2 flutes</option><option value="large">6 mm · 4 flutes</option></select>
-<select aria-label="Lighting" id="scene"><option value="clean">Clean</option><option value="haze">Blur + debris</option><option value="blocked">No contrast</option></select>
+<select aria-label="Lighting" id="scene"><option value="clean">Clean</option><option value="haze">Blur + debris</option><option value="corrected">Same debris + light correction</option><option value="chip">Chip on tip</option><option value="blocked">No contrast</option></select>
 <label>TIR (μm) <input type="number" min="0" max="200" value="40" id="tir" required></label>
 <button id="inspect">Inspect tool</button></div>
 <p id="istate" role="status">Uses the last completed emulator seed. Nominal sizes vary slightly per seed.</p>
