@@ -6,7 +6,7 @@
 
 Keep existing Snapmaker 2.0 machines useful with maintainable, documented firmware and tooling. Start with the A350 and its 200W CNC module. The first end-to-end deliverable is a working, electrically tested PCB for an astronomy flat-panel controller, manufactured on the A350 using repeatable tool changes and a qualified surface-height map.
 
-One machine, one probe, one circuit board. A wider community distribution is a possible outcome, not a prerequisite or a claim of official stewardship.
+One calibrated machine, one probe, one circuit board. CNC and laser are the primary modernization targets; preserve stock 3D printing and rotary behavior. Shared machine calibration is an early priority, performed before adaptive compensation or accuracy claims. See [Scanner head and machine calibration](SNAPCNC-SCANNER-CALIBRATION.md) for the design and qualification gates. A wider community distribution is a possible outcome, not a prerequisite or a claim of official stewardship.
 
 ## Preserved upstream foundations
 
@@ -36,6 +36,7 @@ Review other forks, branches and historical issues before developing duplicate f
 - **Controller:** authoritative motion, limits, interlocks, probing, tool offsets, pause/stop and safe job execution.
 - **SnapModule:** universal ESP32-S3 accessory with protected sensor inputs, external CAN transceiver, USB-C diagnostics, local Wi-Fi setup, and a factory-compatible cable. Wi-Fi is not a motion-stop channel.
 - **SnapPrecision:** software personality for fixed tool setter, removable surface probe, later XYZ probe / reference artifact; physical switches and contact sensing first.
+- **Optical scanner / machine calibration:** removable USB camera head, existing H2C Vision Encoder plate as an experimental reference, independent verified XY/Z artifacts, optional line projectors and common coordinate model. Start with camera-only calibration and report-only correction maps; no CAN or firmware dependency unless safe stock motion proves unavailable.
 - **CNC Workbench:** initially a small PC companion over existing USB serial G-code, with read-only diagnostics, job orchestration, CAM import and visualization. Use KiCad and pcb2gcode or other existing free CAM engines; do not rewrite CAD/CAM.
 - **Touchscreen:** preserve existing SSTP protocol and stock app behavior. Later integrate a native calibration workflow only after source licensing, build/install and recovery questions are resolved.
 
@@ -63,6 +64,16 @@ Controller reference: upstream commit [314c167](https://github.com/Snapmaker/Sna
 - [ ] Establish automated build checks and baseline test records. No firmware flash.
 
 **Gate:** baseline documented; recovery plan reviewed; unknowns explicit.
+
+### M0A — Machine calibration (early priority; parallel with M1 after baseline inventory)
+
+- [ ] Measure H2C Vision Encoder plate footprint and obtain bench images; establish whether optical features and reference spacing are independently verifiable. Reuse plate intact, not as sole proof of absolute accuracy.
+- [ ] Build a removable camera-only prototype, calibrate optics and establish safe attended stock motion/capture. Disable machining energy sources; verify head compatibility and clearances before movement.
+- [ ] Record XY repeatability, reversal hysteresis, homing variation, scale/squareness and spatial residuals. Use independently verified artifacts for absolute accuracy, held-out points, and uncertainty reporting.
+- [ ] Produce baseline and report-only candidate correction map; no firmware change or applied motion compensation. Calibration can reveal limits without promising correction.
+- [ ] Later add one/two low-power line projectors, independent Z references, rotary alignment and camera-to-tool offset measurement as qualified extensions. Keep the contact PCB probe and tool setter on the critical path.
+
+**Gate:** C0/C1 baseline evidence and declared uncertainty; no absolute accuracy claim without independent reference. See [scanner and calibration specification](SNAPCNC-SCANNER-CALIBRATION.md). Do not delay the PCB deliverable for full rotary scan/mesh development.
 
 ### M1 — USB and CAN observation
 - [ ] Read-only PC diagnostics: identify machine, versions, position, statuses and available spindle telemetry.
@@ -101,6 +112,7 @@ Controller reference: upstream commit [314c167](https://github.com/Snapmaker/Sna
 **Gate:** repeatable coupon and at least one working, validated circuit board; no production claims from an unqualified prototype.
 
 ### M5 — Productization and broader distribution (deferred)
+- Extend qualified shared calibration into laser focus compensation on measured opaque surfaces, camera-assisted registration, rotary scanning and scan-to-H2C reproduction. Transparent/glossy material measurement and engraving compatibility require separate qualification.
 - Document plug-and-play accessory SDK, versioned protocol and PCB/enclosure design.
 - Extend probe routines to XYZ, reference-block calibration, rotary centering; measure benefits before implementing compensation. Review adaptive machining telemetry only after basic CNC reliability.
 - Native touchscreen controls if licensing and install/recovery allow; otherwise independently authored companion.
@@ -117,7 +129,7 @@ Work in separate branches and reviewable patches. No live machine flashing durin
 1. Confirm exact A350 hardware and firmware versions, preserve factory packages.
 2. Audit upstream/fork history, licensing and current bug reports.
 3. Reproduce stock builds and document the recovery path.
-4. Implement read-only diagnostics and CAN decoder.
-5. Only then scope the probe hardware and CNC changes.
+4. Begin camera-only C0/C1 machine calibration and read-only USB diagnostics; passive CAN observation can proceed in parallel. Confirm safe stock motion before attended captures.
+5. Scope native probe/tool setter and PCB mapping based on measured machine behavior. Expand scanner capability as time permits.
 
 The initial project remains paused pending the owner's go-ahead. This roadmap is a planning record, not an instruction to run or install anything.
