@@ -61,3 +61,21 @@ All table values in µm. RMS pools radial XY errors across 1,000 swaps × 49 che
 The separate statistical model treats the original 10W frame as given. It draws two independent home offsets (25 µm per axis each), relative frame rotation (0.025°), residual tool seating after nominal offset (100/150 µm), bed reading (10 µm), tool reading (30/15 µm) and final placement (5 µm). Pairs list 40W then CNC. All are Gaussian standard deviations chosen for exploration. Methods share random draws. A rigid rotation and translation fit uses only references. Its inverse maps desired points to commands, then the virtual tool lands at 49 withheld locations.
 
 A bed observation sees frame shift only. A tool observation also sees the actual beam or bit offset. Both assume external measurements available after removing the camera. Neither is implemented on hardware. The CNC advantage follows from assumed measurement precision. Systematic sensor bias, changing backlash, original camera uncertainty, tool runout, material movement, Z and machining forces are excluded. This experiment does not authorize reuse of an old surface or command any motion.
+
+
+## Corner station
+
+Run seed 42 and scroll below the vector map. Pick the head above it. Switch Frame angle between Drift and Stable. Compare Single station with Four references. Tap cells for radial RMS and pointwise P95 in 1,000 trials. JSON path: swaps.heads[head].station[angle]. Maps are row-major in increasing Y. The display puts high Y at the top.
+
+The station at (300,20) and far check at (20,330) are 417.73 mm apart. The grid covers the virtual bed with a 20 mm inset. The station check is a new placement at the same coordinate. The single reading estimates translation only. Four references use the same 200 mm square as the earlier experiment and extrapolate outside it. Check noise and frame draws are paired. Neither method models a specific physical detector.
+
+| Seed 42, RMS µm | Near | Center | Far | Far with stable angle | Far with four references and drift |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 40W | 43.7 | 100.5 | 186.5 | 43.8 | 32.1 |
+| CNC | 22.7 | 93.7 | 183.1 | 22.9 | 17.1 |
+
+The assumed 0.025° RMS relative rotation alone contributes about 182 µm across this diagonal. This is a sensitivity experiment. Actual angle variation is unknown.
+
+### Reusable hardware concept, unvalidated
+
+Keep the processing laser off for routine registration. Use a fixed camera to read durable, asymmetric head-mounted fiducials beside a fixed datum at the station. Establish the fiducial-to-beam transform separately and verify it periodically and after mechanical changes. Head markers cannot detect internal optical shifts. A single location cannot distinguish global axis rotation from local head pose. Check separated fixed bed references with an independent camera arrangement before relying on a stored map. Compare inferred and actual tool position over repeated swaps before accepting the proxy. No passive-marker detector, hardware control or Z compensation is implemented.
