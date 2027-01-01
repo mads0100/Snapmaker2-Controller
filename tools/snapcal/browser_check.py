@@ -25,7 +25,7 @@ with server() as http, sync_playwright() as p:
     assert "10.9" in page.inner_text("#comparison")
     for method in ("raw","bed","tool"):
         page.select_option("#method",method)
-        page.locator("#swap").hover()
+        page.locator("#swap").hover(position={"x":100+10*len(method),"y":100})
         assert "ΔX" in page.inner_text("#swapinfo")
     page.locator("#swap").locator("xpath=..").locator("xpath=..").screenshot(path="results/swaps.png")
     page.select_option("#fault",index=1)
