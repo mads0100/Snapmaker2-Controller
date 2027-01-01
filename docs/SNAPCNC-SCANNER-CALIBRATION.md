@@ -1,12 +1,12 @@
 # SnapCNC — optical scanner head and machine calibration
 
 **Status:** Proposed engineering design / not built or qualified. 2026-12-31.
-**Parent:** [SnapCNC roadmap](SNAPCNC-ROADMAP.md). First machine: owner's Snapmaker 2.0 A350, with rotary module, CNC spindle, laser and enclosure; Bambu Lab H2C and existing Vision Encoder plate available.
+**Parent:** [SnapCNC roadmap](SNAPCNC-ROADMAP.md). First machine: owner's Snapmaker 2.0 A350, with rotary module, CNC spindle, confirmed 1.6W, 10W and 40W laser modules, and enclosure; Bambu Lab H2C and existing Vision Encoder plate available.
 **Intent:** Make the A350 a calibrated manufacturing platform for both CNC and laser, with scanning as a useful independent capability. The operator experience should be Scan → Design → Make. Machine calibration precedes compensation, adaptive machining and dimensional claims.
 
 ## 1. Priorities and scope
 
-1. Measure the stock machine in a non-cutting, camera-only configuration.
+1. Measure the stock machine with the existing 10W module's camera and H2C Vision Encoder plate, without firing the laser. Use the existing 1.6W camera as a comparison. Buy/build nothing until the stock-camera feasibility and measurement limits are known.
 2. Develop a calibrated optical head that can generate a surface height map and, eventually, a rotary scan/mesh.
 3. Establish camera, tool and workpiece coordinates in the same machine frame.
 4. Validate measurement uncertainty against independent physical references.
@@ -16,7 +16,7 @@ First deliverable remains the AstroFlat PCB. Vision calibration is an enabling c
 
 ## 2. Head architecture and provisional BOM
 
-A rigid removable camera head attached to the stock toolhead mounting interface. Prefer an independent USB connection to a host PC at first: no custom CAN identity, firmware flash, touchscreen work or ESP32 image processing needed for the initial optical calibration.
+The first instrument is the owner's existing 10W laser camera, not a custom head. After baseline testing, prefer a rigid **permanent camera mounted to the X-moving carriage**, independent of the removable laser/CNC toolhead, if clearance permits. It moves in X and Z with the carriage; the A350's Y axis moves the bed. No need for the camera to be on the toolhead itself. The removable optical scanning head remains a later option. For new cameras, prefer independent USB to the host PC: no custom CAN identity, firmware flash, touchscreen work or ESP32 image processing needed.
 
 | Item | Design preference | Rough US prototype cost |
 | --- | --- | ---: |
@@ -30,9 +30,35 @@ A rigid removable camera head attached to the stock toolhead mounting interface.
 | Independent reference artifacts | Dimensionally verified XY spacing and Z step references; borrows existing Bambu plate for first experiments; actual cost may exceed estimate | $15–40 |
 | **Estimated total** | Full two-projector prototype, before shipping, PC, certified reference instruments, cables and specialty metrology | **$118–265** |
 
-Start with camera, lens, white lighting and rigid mount. No need to buy a full head at once. Costs and camera/projector choices are planning estimates, not supplier quotes. Global shutter and hardware triggering become valuable for continuous scanning, not required for stop-and-capture. A second projector reduces some shadowing but does not solve all occlusions. Use the enclosure and certified low-power optical sources; assess wavelengths, reflections and exposure, retain interlocks, and disable/disconnect the machining laser and spindle during metrology. No cutting laser as measurement illumination.
+Do not purchase any items in this table during stock-camera evaluation. The incremental prototype hardware budget is nominally $0 using existing cameras, plate and PC; independent verified reference artifacts may still be needed. If the camera is inadequate, start with camera, lens, white lighting and rigid mount. No need to buy a full head at once. Costs and camera/projector choices are planning estimates, not supplier quotes. Global shutter and hardware triggering become valuable for continuous scanning, not required for stop-and-capture. A second projector reduces some shadowing but does not solve all occlusions. Use the enclosure and certified low-power optical sources; assess wavelengths, reflections and exposure, retain interlocks, and disable/disconnect the machining laser and spindle during metrology. No cutting laser as measurement illumination.
 
-### Optical geometry
+### Camera placement trade study
+
+| Placement | Advantages | Limitations / role |
+| --- | --- | --- |
+| Existing 10W laser camera (first) | Already owned; stock capture workflow; moves with machine; no custom mount | Removed with toolhead; undocumented image API behavior/intrinsics; resolution and mounting repeatability unverified |
+| Permanent X/Z carriage camera (preferred next) | Remains attached through CNC/40W swaps; close, high-resolution localized views; stable camera-to-carriage transform | Requires rigid mount, cable routing, visibility, collision/travel checks; tool-specific offsets still need measurement |
+| Fixed enclosure camera (optional) | Global stock/fixture overview, placement preview, coarse registration; no moving cable | Y bed movement must be accounted for, variable object height creates parallax, full-bed field limits local sampling and toolhead may occlude target |
+| Removable scanning head (later) | Optimized camera/projectors, dedicated optical geometry and close-range 3D scanning | Extra swap and calibration; additional materials/complexity |
+
+A camera on a fixed gantry upright or overhead enclosure is not the same as one on the X-moving carriage. An enclosure camera can support XY calibration if it observes a suitably rigid marker on the moving carriage and a known reference frame, but direct close-up plate imaging is simpler with a carriage camera. Never assume an overhead planar transform is valid over 3D stock or different bed positions.
+
+Design the permanent carriage bracket after surveying the actual A350, quick-swap plate (if installed), tool envelopes, dual Y axes, end-of-travel limits, cable bend/strain relief, dust extraction and optical protection. Preserve stock interlocks and working clearance; no obstruction of beam, spindle or cooling. Determine available field of view with each head installed. Check mount stiffness, remount repeatability, thermal changes and vibration. Acquire stationary frames; protect optics from chips, dust and laser reflections. An absolute carriage camera offset is not a spindle/laser offset.
+
+### Tool swap coordinate registration
+
+Maintain a shared machine geometric calibration (qualified per region/load/temperature) and independent camera-to-carriage, camera-to-tool and tool-center transforms. Save workpiece registration in machine coordinates, not image pixels or active tool coordinates. After any head swap, confirm machine position/homing, use fixed reference features or appropriate probe/aiming procedure to verify each tool offset and Z length/focus, check clearance, and confirm workpiece has not moved. Do not assume the stock 10W mount and 40W/CNC mount share the same center. CNC forces and tool mass can introduce additional errors not captured by no-load optical mapping. Verify results per tool mode before applying correction. A permanent carriage camera can verify registration without reinstalling the 10W, but cannot alone measure a new bit length or actual focused beam centroid.
+
+### Stock camera feasibility (C0a, zero-new-hardware first)
+
+- The owner confirms 1.6W, 10W and 40W laser modules. Snapmaker documentation confirms Camera Capture on 1.6W/10W only, via Wi-Fi, not stock USB serial; 20W/40W have no integrated camera. [Official Camera Capture](https://wiki2.snapmaker.com/en/Snapmaker_Luban/manual/camera_capture), [20W/40W FAQ](https://support.snapmaker.com/hc/en-us/articles/16130194711959-FAQ-for-Snapmaker-20W-40W-Laser-Module).
+- Inspect the preserved Luban source for capture, image retrieval, motion coordination, resolution/quality and authentication. A [community post](https://forum.snapmaker.com/t/10w-laser-camera-serial-port-connection-with-pc-problem/32408) reports Wi-Fi HTTP endpoints /api/request_capture_photo and /api/get_camera_image on A350/10W. These are leads, not verified stock contracts; capture request may command motion. Do not issue live requests during research. Verify endpoint semantics, bounds, response freshness, auth and completion on the actual firmware before attended testing. USB diagnostics and Wi-Fi capture may coexist only after safe controller ownership confirmed.
+- Obtain individual unstitched images where possible (decoded or compressed as actually supplied), record native resolution, distortion, field width, exposure/lighting, focus and aspect ratio. Do not infer raw metric coordinates from a stitched panorama that may have used commanded motion. If only processed images exist, explicitly characterize their transforms and limit claims.
+- Use a verified camera-only acquisition path with emission disabled and enclosure/interlocks intact. **Do not run Snapmaker's standard laser camera-calibration procedure with the Vision Encoder installed**; some stock calibration routines burn/cut a reference square. Never illuminate the reference plate with machining laser power. If safe capture-only operation cannot be established, stop and use an independent camera instead.
+- Standstill noise, same-direction point return, opposing approach, repeated home, mounting/remounting 10W, then repeat representative tests with 1.6W under comparable conditions. Use independent references for scale; comparing two cameras is useful cross-check, not independent proof of absolute metric accuracy.
+- Gate: reliable image/position pairing and adequate repeatability/coverage for C1. Report actual camera limits; choose custom optics only if the stock camera fails a requirement or permanent access during CNC/40W operation is needed.
+
+### Optical geometry (future projector head)
 
 - Down-looking camera at nominal working distance roughly 80–150 mm (to be selected with the lens), initial field of view 40–80 mm.
 - A line projector on each side of the camera, oblique to the optical axis; design adjustable mounts at roughly 25–45 degrees from vertical, then lock and calibrate. Exact angles/baseline determined using coverage, depth range, lens distortion and occlusion tests.
@@ -61,7 +87,7 @@ Important limitation: a visually consistent grid is not necessarily a traceable 
 
 ### C1 — Machine baseline XY (camera only)
 
-- Fit the camera head with all machinery energy sources disabled except those needed for controlled axis motion; use verified safe stock configuration and enclosure/interlocks. If stock firmware cannot safely support passive head/attended commands, stop and resolve compatibility before movement.
+- Use the stock 10W module camera with verified non-emitting capture-only procedure, or a separately qualified camera mount if necessary; disable all machinery energy sources except those needed for controlled motion and capture; use verified safe stock configuration and enclosure/interlocks. If stock firmware cannot safely support passive head/attended commands, stop and resolve compatibility before movement.
 - Home, establish safe height, check fixture clearance manually at low speed; one bounded move at a time, wait for actual completion/settling using verified protocol, then capture. Never infer completed motion solely from an ACK.
 - Place plate at rest; establish plate-to-machine registration using multiple reference features.
 - Sample initial 20–40 mm grid covering reachable XY area; increase density only where residuals warrant it. Record raw image, commanded and reported position, approach direction, timestamp, temperature, confidence and artifact ID.
@@ -117,10 +143,10 @@ Review exact licenses/revisions before incorporating third-party code; separate 
 
 ## 7. Decisions still open
 
-- Exact camera, lens, projector class, mounting geometry, stock toolhead detection/movement compatibility.
+- Actual stock 10W and 1.6W camera metrology limits, capture API and mounting repeatability; permanent carriage camera bracket clearance and cable routing; later exact camera, lens and projector selection.
 - Whether Vision Encoder pattern spacing can be independently verified at target uncertainty; physical fit and unobstructed field.
 - Available reference artifacts, measured A350 backlash/thermal variation, scan speed and data throughput.
 - Whether a static coordinate map is justified by repeatability and whether host-side versus firmware correction is appropriate. Calibration is useful even if compensation is not.
 - Whether a second projector, global shutter or rotary scanning is needed after initial results.
 
-**Next action when the existing project pause is lifted:** inventory stock A350, measure the H2C plate footprint, capture sample plate images with a spare camera, identify a verified reference length, and write an offline C0/C1 calibration report prototype. No firmware flash or hardware purchases are authorized by this design record alone.
+**Next action when the existing project pause is lifted:** inventory stock A350, measure the H2C plate footprint, inspect Luban capture source and request protocol offline, establish the non-emitting 10W capture path, identify a verified reference length, and write an offline C0/C1 calibration report prototype. Use the 1.6W as a comparison and defer all camera purchases until baseline data. No firmware flash or hardware purchases are authorized by this design record alone.
