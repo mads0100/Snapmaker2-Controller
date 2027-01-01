@@ -19,6 +19,16 @@
 <p>Height in mm · Hatched or open cells lack valid data. Relief exaggerates vertical scale 10×.</p>
 <canvas id="z" aria-label="Surface height in millimeters"></canvas><div class="legend"><span id="low"></span><div class="bar"></div><span id="high"></span></div><output id="zinfo"></output></article>
 </div><article><h2>Validation</h2><p id="details"></p><small>RMS uses withheld locations. After-fit values measure prediction error. No compensation is applied to a machine.</small></article>
+<article><h2>Tool change · 10W → <span id="target"></span></h2>
+<div class="controls"><label>New head <select id="head"><option>40W</option><option>CNC</option></select></label>
+<label>References <select id="refs"><option>3</option><option selected>4</option><option>8</option></select></label>
+<label>Vector map <select id="method"><option value="raw">No correction</option><option value="bed">Bed only</option><option selected value="tool">Tool measured</option></select></label></div>
+<div class="maps"><div><canvas id="swap" aria-label="Trial one alignment error"></canvas>
+<output id="swapinfo"></output><p>First swap · Lines show XY error at 100×. Orange squares show selected references. Hover or tap for values.</p></div>
+<div><h3>1,000 simulated swaps per head</h3><p>49 independent check locations per swap. Lower is better.</p>
+<table style="width:100%;text-align:right;font-size:13px"><thead><tr><th>XY (µm)</th><th>RMS</th><th>P95</th><th>Worst</th></tr></thead><tbody id="comparison"></tbody></table>
+<p>RMS combines all checks. P95 covers 95% of swap RMS values. Worst is the largest single miss.</p>
+<p id="assume"></p><small>Bed marks alone cannot locate a replacement tool. Tool measurements assume an independent way to locate the beam or bit. XY only · No Z clearance or cutting loads.</small></div></div></article>
 </section><footer>Synthetic data only. This page has no Snapmaker connection or motion controls.</footer></main>
 <script>
 const $=id=>document.getElementById(id), f=(n,k=2)=>n.toFixed(k), um=n=>f(n*1000,1)+' μm';
@@ -28,12 +38,30 @@ function color(t){let v=Math.min(3.99999,Math.max(0,t*4)),i=Math.floor(v);return
 function canvas(id){
  const el=$(id),c=el.getContext('2d');el.width=1000;el.height=800;c.scale(2,2);hits[id]=[];
  c.font='13px system-ui';c.fillStyle='#536978';c.textAlign='center';
- if(id==='xy'||!$('view').selectedIndex){
+ if(id!=='z'||!$('view').selectedIndex){
  for(let i=0;i<=4;i++){let x=80+i*85,y=355-i*85;c.strokeStyle='#e4eaee';c.beginPath();c.moveTo(x,15);c.lineTo(x,355);c.moveTo(80,y);c.lineTo(420,y);c.stroke();c.fillText((id==='xy'?40+60*i:50+50*i),x,374);c.fillText((id==='xy'?50+60*i:60+50*i),52,y)}
  c.fillText('X (mm)',250,395);c.save();c.translate(24,185);c.rotate(-Math.PI/2);c.fillText('Y (mm)',0,0);c.restore()}
  return c
 }
+function swapView(){
+ if(!data||busy)return;
+ const d=data.swaps,name=$('head').value,h=d.heads[name],k=+$('refs').value,m=$('method').value;
+ $('target').textContent=name;
+ $('assume').textContent='Assumed per-axis noise (1σ) · seating '+um(h.mount)+' · tool reading '+um(h.measurement)+' · each home 25 μm · bed reading 10 μm · placement 5 μm. Frame rotation σ 0.025°.';
+ const rows={raw:h.raw,...h[k]}, names={raw:'Uncorrected',bed:'Bed only',tool:'Tool measured'};
+ $('comparison').innerHTML=Object.entries(rows).map(([key,r])=>'<tr style="background:'+(m===key?'#d5efea':'transparent')+'"><td style="padding:8px 2px">'+names[key]+'</td>'+['rms','p95','worst'].map(v=>'<td>'+f(r[v]*1000,1)+'</td>').join('')+'</tr>').join('');
+ const c=canvas('swap');
+ if(m!=='raw'){c.fillStyle='#c65b18';for(const [x,y] of d.refs.slice(0,k))c.fillRect(76+(x-50)*1.7,351-(y-60)*1.7,8,8)}
+ d.checks.forEach(([x,y],i)=>{
+ const [dx,dy]=rows[m].first[i],X=80+(x-50)*1.7,Y=355-(y-60)*1.7;
+ c.strokeStyle='#167775';c.lineWidth=2;c.beginPath();c.moveTo(X,Y);c.lineTo(X+170*dx,Y-170*dy);c.stroke();
+ c.fillStyle='#162c48';c.beginPath();c.arc(X,Y,3,0,7);c.fill();
+ hits.swap.push([X,Y,x+', '+y+' mm · ΔX '+um(dx)+' · ΔY '+um(dy)])});
+ $('swapinfo').textContent=names[m]+' · first swap';
+}
+for(const id of ['head','refs','method'])$(id).oninput=swapView;
 function render(){
+ swapView();
  if(!data||busy)return;
  const s=data.summary,h=data.homes[$('home').selectedIndex],after=$('mode').selectedIndex;
  $('stats').innerHTML=[['XY raw RMS',um(h.raw_heldout.rms_mm)],['XY residual RMS',um(h.model_heldout.rms_mm)],['Height RMS',um(s.z_rms_mm)],['Peak height error',um(s.z_max_mm)]].map(([a,b])=>'<article><small>'+a+'</small><b>'+b+'</b></article>').join('');
@@ -63,7 +91,7 @@ function render(){
  $('details').textContent=s.z_checks+' surface checks · '+s.blocked_cells+' blocked cells · Maximum paired reversal '+um(s.max_paired_reversal_mm)+' · Home translation span X '+um(s.home_translation_span_mm[0])+', Y '+um(s.home_translation_span_mm[1]);
  for(const id of ['xy','z'])$(id+'info').textContent='Move over the map or tap to inspect the nearest sample.'
 }
-for(const id of ['xy','z'])$(id).onpointermove=$(id).onpointerdown=e=>{
+for(const id of ['xy','z','swap'])$(id).onpointermove=$(id).onpointerdown=e=>{
  let r=$(id).getBoundingClientRect(),dist=p=>Math.hypot(p[0]-(e.clientX-r.left)*500/r.width,p[1]-(e.clientY-r.top)*400/r.height);
  $(id+'info').textContent=hits[id].reduce((a,b)=>dist(a)<dist(b)?a:b)[2]}
 for(const id of ['home','mode','direction','view','angle'])$(id).oninput=render;
