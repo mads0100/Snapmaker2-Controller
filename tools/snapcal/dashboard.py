@@ -47,7 +47,7 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200,page.replace("__KEY__",self.server.key).encode(),"text/html")
 
     def do_POST(self):
-        if (self.path != "/simulate" or self.headers.get("Host") != self.server.host or
+        if (self.path not in ("/simulate","/inspect") or self.headers.get("Host") != self.server.host or
                 self.headers.get("X-SnapCal") != self.server.key):
             return self.reply(403,b"{}")
         if not self.server.lock.acquire(False):
@@ -58,7 +58,11 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError()
             self.connection.settimeout(5)
             inputs = json.loads(self.rfile.read(length))
-            result = campaign(inputs["seed"], inputs["missing"])
+            if self.path == "/inspect":
+                from inspection import inspect
+                result = inspect(inputs["seed"],inputs["tool"],inputs["scene"],inputs["tir"])
+            else:
+                result = campaign(inputs["seed"], inputs["missing"])
             self.reply(200,json.dumps(result,allow_nan=False).encode())
         except (ValueError,KeyError,TypeError):
             self.reply(400,b"{}")
