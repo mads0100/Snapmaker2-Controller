@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 from snapbench import run
+from swaps import trials
 
 
 def campaign(seed, missing):
@@ -26,7 +27,7 @@ def campaign(seed, missing):
                 predicted = np.array(model["forward_linear"]) @ r["command_xy"] + model["forward_translation_mm"]
                 r["residual"] = (r["observed_xy"] - predicted).tolist()
             homes.append(data)
-        return dict(summary=summary, homes=homes, surface=json.loads((root/"surface.json").read_text()))
+        return dict(swaps=trials(seed), summary=summary, homes=homes, surface=json.loads((root/"surface.json").read_text()))
 
 
 class Handler(BaseHTTPRequestHandler):
