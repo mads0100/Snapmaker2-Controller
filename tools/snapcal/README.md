@@ -1,3 +1,23 @@
+## Automated virtual A350 campaign
+
+From this directory, after installing requirements, run the following commands. Each run creates a new evidence directory.
+
+```sh
+python -m unittest -v
+python snapbench.py results
+python snapbench.py missing-point --missing
+```
+
+The last command deliberately exits 2 with BLOCKED. A masked center sample invalidates four adjacent interpolation cells. Supply --seed 17 to vary simulated noise. The bench is an in-process geometric emulator with no network access. The separate Wi-Fi tests exercise HTTP on loopback. Neither requires the physical machine.
+
+The workflow generates three independent homes, 25 positions and two opposing approaches per point per home. Each simulated 160×160 JPEG goes through the existing detector and affine fit. Five locations per home are withheld from fitting. Inspect home-1 through home-3 for images, replay manifests and reports. Re-run via `python snapcal.py analyze results/home-1/manifest.json --out replay.json`.
+
+The simulated machine includes axis scale, skew, homing shifts, reversal offsets and noise. Power cycles invalidate coordinates. Simulated 40W heads cannot supply 10W measurements. Absolute geometry, pixel scale and point identities are known by construction. A real plate decoder, lens model, fixture re-registration and physical motion correction remain future work. Directional differences combine multiple effects and do not establish pure backlash.
+
+The virtual surface is a tilted plane with a rounded bump. A serpentine plan covers a 200 mm square at 10 mm spacing. surface.json holds the 21×21 measurements with validity, fixture and home epoch. HeightMap.at uses bilinear interpolation within complete cells and rejects extrapolation and stale registration. Retain every planned node, including invalid samples. The map cannot infer an omitted whole boundary row without an external plan. Z predictions are tested at 400 cell centers against independent analytical truth. Thickness readings are simulated scalar values. No spot detection, hardware depth query or CNC/laser instructions are generated.
+
+summary.json records synthetic results and never authorizes deployment. Reference seed 42 locally gave 0.020–0.022 mm XY model RMS across homes and 0.0188 mm Z interpolation RMS (0.0827 mm maximum). These are software checks only. Inspect maximum error and missing coverage as well as RMS. The original nine calibration tests and 17 HTTP tests remain in the suite, joined by ten emulator and surface tests.
+
 # SnapCal offline feasibility prototype (S0)
 
 This is an independent, executable, **report-only** Python prototype for the SnapCNC software-first plan. It contains no USB, HTTP, Bluetooth, laser, serial or motion control. It does not call Snapmaker APIs, alter calibration settings or generate executable G-code.
