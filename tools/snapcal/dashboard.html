@@ -13,12 +13,26 @@
 <div class="controls">
 <select id="piece" aria-label="Workpiece"><option value="glass">Whiskey glass · laser</option><option value="pcb">Warped PCB · CNC</option></select>
 <select id="follow" aria-label="Height mode"><option value="adaptive">Adaptive Z</option><option value="fixed">Fixed Z</option></select>
-<label>Grid <select id="pitch"><option value="2">2 mm</option><option value="5">5 mm</option><option value="10">10 mm</option></select></label>
+<label>Grid <select id="pitch"><option value="exact" selected>Path only</option><option value="auto">Curvature</option><option value="2">2 mm</option><option value="5">5 mm</option><option value="10">10 mm</option></select></label>
 <button id="play" class="primary">Play</button><button id="rewind">Restart</button>
 <select id="rate" aria-label="Playback speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
 </div>
 <p id="pathnote" role="status"></p>
-<div id="playback">
+<div id="playback"><div id="density">
+<h3>Scan planner</h3>
+<div class="controls">
+<label>Per reading <input type="range" id="delay" min="0" max="1000" step="10" value="150"><span id="ms"></span></label>
+<label>XY speed <input type="range" id="speed" min="5" max="100" step="5" value="40"><span id="mms"></span></label>
+</div>
+<div class="scene"><div style="min-width:0">
+<canvas id="scanmap" width="1000" height="540" aria-label="Measurement locations and design"></canvas>
+<small id="legend"></small></div>
+<div style="min-width:0"><b id="saving" style="font-size:21px;color:#08685e"></b>
+<p id="scaninfo"></p><p id="verdict"></p></div></div>
+<div style="overflow-x:auto;margin-top:12px"><table style="border-collapse:collapse;width:100%;text-align:right;font-size:13px;white-space:nowrap"><thead><tr><th>Scan &amp; fit</th><th>Points</th><th>XY mm</th><th>Time</th><th>Saved</th><th>RMS μm</th><th>Peak μm</th></tr></thead><tbody id="scans"></tbody></table></div>
+<p><small>Estimates include XY travel between readings and time per reading. No acceleration, startup, Z travel or processing. Errors use the adaptive Z plan even when viewing Fixed Z. Select a grid above to change the map.</small></p>
+</div>
+
 <div class="scene"><canvas id="work" width="1600" height="1080" aria-label="Animated tool over a projected surface"></canvas>
 <div class="readout"><b id="operation"></b><p id="position"></p><small id="metric"></small><div id="deviation"></div>
 <table style="width:100%;text-align:right;font-size:13px"><thead><tr><th>μm</th><th>RMS</th><th>Peak</th></tr></thead><tbody id="scores"></tbody></table>
@@ -114,6 +128,33 @@ function runPath(){
  }
  motion=requestAnimationFrame(step)
 }
+function updateDensity(){
+ if(!trace||trace.blocked)return;
+ const all=data.paths[lab('piece').value],base=all['2'],ref=base.same_fit;
+ const delay=+lab('delay').value,speed=+lab('speed').value;
+ lab('ms').textContent=delay+' ms';lab('mms').textContent=speed+' mm/s';
+ const time=p=>delay*p.samples/1000+p.travel_mm/speed;
+ const duration=t=>Math.floor(Math.round(t)/60)+'m '+String(Math.round(t)%60).padStart(2,'0')+'s';
+ const percent=p=>f(100*(1-time(p)/time(base)),1)+'%';
+ const names={'2':'2 mm · original','5':'5 mm','10':'10 mm',exact:'Path only · cubic',auto:'Curvature · cubic'};
+ const id=lab('pitch').value;
+ lab('saving').textContent=duration(time(trace))+' · '+percent(trace)+' saved';
+ lab('scaninfo').textContent=trace.samples+' points · '+Math.round(trace.travel_mm)+' mm travel. '+(id==='auto'?trace.pilot+' coarse + '+(trace.samples-trace.pilot)+' added near this path.':id==='exact'?'Retains every 2 mm neighbor used by the local fit along this path.':'Uniform spacing over the whole area.');
+ const e=trace.adaptive;
+ const passes=t=>e.rms<=t.rms+1e-12&&e.peak<=t.peak+1e-12;
+ lab('verdict').textContent=id==='exact'?'Matches the full 2 mm cubic fit for this path.':(passes(base.adaptive)?'Both errors match or beat the original grid.':'At least one error exceeds the original grid.')+(id==='auto'&&!passes(ref)?' The dense cubic fit is more accurate on at least one metric.':'');
+ lab('scans').innerHTML=['2','dense','exact','auto','5','10'].map(key=>{
+ const p=all[key]||base,m=key==='dense'?ref:p.adaptive;
+ return '<tr style="background:'+(key===id?'#d2eee7':'transparent')+'">'+[names[key]||'2 mm · cubic',p.samples,Math.round(p.travel_mm),duration(time(p)),percent(p),f(m.rms*1000,2),f(m.peak*1000,2)].map(v=>'<td style="padding:7px">'+v+'</td>').join('')+'</tr>'}).join('');
+ const c=lab('scanmap').getContext('2d');c.setTransform(2,0,0,2,0,0);
+ c.fillStyle='#102938';c.fillRect(0,0,500,270);
+ const X=i=>250+3.8*i,Y=j=>135-3.8*j;
+ c.strokeStyle='#71848c';c.strokeRect(X(glass?-50:-60),Y(30),glass?380:456,228);
+ trace.visits.forEach(([i,j],k)=>{c.fillStyle=k<trace.pilot?'#ffbc64':'#76dbca';c.beginPath();c.arc(X(i),Y(j),k<trace.pilot?3.4:1.9,0,2*Math.PI);c.fill()});
+ c.beginPath();for(const [i,j] of trace.points)c.lineTo(X(i),Y(j));c.strokeStyle='white';c.lineWidth=2;c.stroke();
+ lab('legend').textContent=trace.pilot?'Gold · 10 mm pilot   /   Teal · extra samples   /   White · design':'Teal · measurements   /   White · design';
+}
+for(const id of ['delay','speed'])lab(id).oninput=updateDensity;
 function setPath(){
  stopPath();
  glass=lab('piece').value==='glass';
@@ -123,6 +164,7 @@ function setPath(){
  lab('pathnote').textContent=trace.blocked?'Preview blocked · missing center measurement affects '+trace.blocked+' path points. Run a complete grid.':
  trace.samples+' simulated samples · 5 μm noise σ · '+(glass?'80 mm diameter cylinder on its side. Ribbon laid out by arc length.':'120 × 60 mm board. Target depth 0.100 mm below the surface.');
  if(trace.blocked)return;
+ updateDensity();
  lab('operation').textContent=glass?'Laser focal point':'CNC tool tip';
  lab('pathscale').textContent=glass?'Vertical focus only. The colored line shows travel, not a predicted burn.':'Board warp and depth enlarged 24×. Negative depth means the bit is clear. Line shows travel only.';
  lab('scores').innerHTML=['fixed','adaptive'].map(m=>'<tr style="background:'+(m===lab('follow').value?'#d2eee7':'transparent')+'"><td style="padding:7px 0">'+(m==='fixed'?'Fixed':'Adaptive')+'</td><td>'+f(trace[m].rms*1000,1)+'</td><td>'+f(trace[m].peak*1000,1)+'</td></tr>').join('');
