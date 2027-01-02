@@ -2,9 +2,34 @@
 <title>SnapCal · A350 calibration</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eef2f4;color:#192e3b;font:15px system-ui,sans-serif}main,header>div{max-width:1260px;margin:auto;padding:0 4%}header{background:#102938;color:white}header>div,.row,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header>div{height:64px}header b{font-size:21px;letter-spacing:-.8px}header span{color:#98e6d8;font-size:13px}h1{font-size:30px;letter-spacing:-1px;margin:26px 0 6px}h2{font-size:19px;margin:0}p,small,label{color:#536978}p{margin:4px 0 14px;line-height:1.5}button,input,select{font:inherit;border-radius:7px;border:1px solid #c5d1d7;padding:8px 10px;background:white;color:inherit}button,select{cursor:pointer}button:disabled{opacity:.55;cursor:wait}button.primary{background:#08685e;color:white;border-color:#08685e;font-weight:600}input{width:96px}.controls{justify-content:flex-start;margin:18px 0}label{font-size:13px;display:flex;align-items:center;gap:8px}#state{font-weight:600;color:#11685b}#state.warn{color:#a13c0d}.stats,.maps{display:grid;gap:14px;grid-template-columns:repeat(4,1fr)}article{background:white;border:1px solid #d9e2e6;border-radius:13px;padding:18px;min-width:0}.stats b{display:block;font-size:24px;letter-spacing:-.7px;margin-top:4px;font-variant-numeric:tabular-nums}.maps{grid-template-columns:1fr 1fr;margin:14px 0}.maps>div{min-width:0}.maps p{font-size:13px;margin:8px 0}.maps select{font-size:13px}canvas{display:block;width:100%;touch-action:pan-y}.legend{display:flex;gap:10px;align-items:center;font-size:12px;margin:0 4%}.bar{height:9px;flex:1;border-radius:5px;background:linear-gradient(90deg,#24295d,#2865a6,#1a9e9a,#94cf76,#ffdb61)}output{display:block;background:#f1f5f7;padding:10px;margin-top:12px;border-radius:6px;font-size:13px;min-height:56px;line-height:1.5}footer{margin:18px 0 32px;color:#506574;font-size:13px}#download{margin-left:auto}#results[hidden]{display:none}@media(max-width:800px){.maps{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.stats b{font-size:20px}article{padding:12px}#download{margin:0}}
-.scene{display:grid;grid-template-columns:minmax(0,2.5fr) minmax(235px,1fr);gap:18px;align-items:center;margin-top:14px}.readout{min-width:0}.readout p{font-size:14px}#deviation{font-size:26px;margin:10px 0;color:#096d64}#work,#profile{border-radius:9px}#pathlab{margin-bottom:18px}#playback[hidden]{display:none}@media(max-width:800px){.scene{grid-template-columns:minmax(0,1fr)}} </style>
-<header><div><b>SnapCal</b><span>● &nbsp; A350 emulator &nbsp; / &nbsp; Offline</span></div></header>
-<main><h1>Calibration bench</h1><p>Three homing cycles · 150 simulated photos · 441 surface samples</p>
+.scene{display:grid;grid-template-columns:minmax(0,2.5fr) minmax(235px,1fr);gap:18px;align-items:center;margin-top:14px}.readout{min-width:0}.readout p{font-size:14px}#deviation{font-size:26px;margin:10px 0;color:#096d64}#work,#profile{border-radius:9px}#pathlab{margin-bottom:18px}#playback[hidden]{display:none}@media(max-width:800px){.scene{grid-template-columns:minmax(0,1fr)}} #wizard [hidden],#wizard[hidden],#simulator[hidden]{display:none!important}#wizard article{margin:14px 0}#guideStatus{font-weight:600;color:#8c4110}#guideTab{border:1px solid #087e76}</style>
+<header><div><b>SnapCal</b><span id="modeLabel">● &nbsp; A350 emulator &nbsp; / &nbsp; Offline</span></div></header>
+<main><nav class="controls"><button id="offlineTab" class="primary">Emulator</button><button id="guideTab">10W test walk-through</button></nav>
+<section hidden id="wizard">
+<h1>First light · A350</h1>
+<p>Stationary photos only. No motion, homing, calibration writes or laser controls. Stay at the machine. Use a trusted private network. The touchscreen uses unencrypted HTTP.</p>
+<article id="setup"><h2>Start a local test record</h2>
+<p>Install the 10W with the machine powered off and unplugged per the manufacturer. Close Luban and other clients. Find the touchscreen IPv4 address on the same network as this computer.</p>
+<div class="controls"><label>IP address <input id="address" placeholder="192.168.1.50" style="width:155px" autocomplete="off"></label><button id="begin" disabled class="primary">Create session</button></div>
+<small>Creating the folder does not contact the machine.</small></article>
+<p id="guideStatus" role="status"></p>
+<button hidden id="halt">Cancel remaining requests</button>
+<div hidden id="session">
+<article><b id="sessionName"></b><p id="folder" style="overflow-wrap:anywhere"></p><progress id="completed" max="7" style="width:100%"></progress>
+<h2 id="stage"></h2><p id="instruction"></p>
+<div id="consent"><label style="font-size:15px;align-items:flex-start"><input type="checkbox" style="width:20px;flex:none" id="confirmed"><span id="attest"></span></label></div>
+<p><label>Firmware and observations</label><textarea id="notes" aria-label="Firmware and observations" maxlength="2000" style="width:100%;min-height:65px"></textarea></p>
+<div class="controls"><button id="advance" class="primary"></button><button id="finish">Save &amp; finish here</button><button id="another">New session</button></div>
+<small>Each step requests a new touchscreen approval. Cancellation stops subsequent photos and cannot recall a request in flight. Never run a burn pattern with the H2C plate installed.</small>
+</article>
+<article><h2>Evidence</h2><p id="telemetry"></p>
+<img hidden id="preview" alt="Latest stationary capture" style="width:100%;max-width:740px">
+<pre style="white-space:pre-wrap;overflow-wrap:anywhere" id="events"></pre>
+<p id="summary"></p><div id="gallery"></div>
+<small>Shifts are integer pixels from the center of the first plate image. Repeated bytes, flat or ambiguous features give UNKNOWN. Screen status cannot independently confirm stillness, emission or image freshness. No millimeter calibration.</small></article>
+</div></section>
+<section id="simulator">
+<h1>Calibration bench</h1><p>Three homing cycles · 150 simulated photos · 441 surface samples</p>
 <form class="controls" id="form"><label>Seed <input type="number" id="seed" min="0" max="999999" value="42" required></label><label>Surface <select id="fault"><option>Complete grid</option><option>Missing center sample</option></select></label><button class="primary" id="run">Run emulator</button><button type="button" id="download" disabled>Save results ↓</button></form>
 <p id="state" role="status"></p>
 <section id="results" hidden>
@@ -96,7 +121,7 @@
 <p>Absolute error · XY is radial. A dash means unobservable. Random rows assume separate stationary poses at unknown angles. Indexed camera results require known angles. Neither multi-pose mode is verified on the A350.</p>
 <small>Two perpendicular gates. Noise model in μm: switch σ 5, motion σ 8, datum σ 8, step 5, inward bias 4. No live controls.</small></div>
 <small>XY is the spindle axis relative to the image center. Length starts at the collet face. TIR is twice the modeled eccentricity. Ideal scale and orthographic optics. No hardware calibration.</small></article>
-</section><footer>Synthetic data only. This page has no Snapmaker connection or motion controls.</footer></main>
+</section><footer>Synthetic data only. The emulator has no machine controls.</footer></section></main>
 <script>
 const $=id=>document.getElementById(id), f=(n,k=2)=>n.toFixed(k), um=n=>f(n*1000,1)+' μm';
 let data, hits={},busy=false;
@@ -368,5 +393,70 @@ $('form').onsubmit=async e=>{
  $('results').hidden=false;$('download').disabled=false;busy=false;render()
  }catch(err){$('state').textContent=err.message;$('state').className='warn'}finally{busy=false;$('run').disabled=false}
 };
-$('form').requestSubmit();
+const stages=[
+ ['diagnose','Connect and check status','Confirm the machine is idle. Check the touchscreen after approving the connection. Record firmware versions below. If blocked, inspect the reported reason before a manual retry.','Read diagnostics'],
+ ['paper','First photo · matte paper','Use ordinary matte paper for this first test. Confirm homed, idle and stationary using the stock controls. Close the enclosure.','Capture paper'],
+ ['plate','Inspect the plate','Review the paper image below. If it looks current and correct, secure the H2C plate with a distinctive feature near image center. Use no burn calibration. Keep this placement fixed for the remaining tests.','Capture plate reference'],
+ ['repeat','Stationary repeatability','Review the plate image. Leave the plate and head in place. Stay present for all five photos. We check position before every photo.','Capture five frames'],
+ ...[1,2,3].map(n=>['home'+n,'Optional · manual home '+n+' of 3','Review the last results. If any are unknown, finish and inspect them first. Only if clearances and fixture allow, use the stock touchscreen to home and return to the original recorded XYZ with unchanged offsets. Do not move the plate. Wait for complete stillness. Otherwise finish here.','Capture after manual home '+n])
+];
+let rec={},active=false,poll;
+async function postGuide(path,body={}){
+ const resp=await fetch('/'+path,{method:'POST',headers:{'X-SnapCal':'__KEY__','Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!resp.ok)throw Error(resp.status===409?'Busy. Wait for the current operation, then reopen this tab.':resp.status===400?'Invalid private IP or outdated session. Check the address and reopen this tab.':'Request uncertain. Check the touchscreen and saved folder. Do not retry automatically.');
+ return resp.json()
+}
+function showRecord(){
+ const r=rec;
+ $('setup').hidden=!!r.token;$('session').hidden=!r.token;
+ if(!r.token)return;
+ $('sessionName').textContent=r.ip+' · '+r.step+' of 7 steps saved';
+ $('folder').textContent='Saved automatically in '+r.folder;
+ $('completed').value=r.step;$('notes').value=r.note;$('notes').disabled=r.finished;
+ const s=stages[r.step],done=r.finished||r.locked||!s;
+ $('stage').textContent=r.finished?'Session saved':r.locked?'Stopped · inspect touchscreen':s?s[1]:'All captures saved';
+ $('instruction').textContent=done?'Review the evidence below. Your local folder contains session.json and the original images.':s[2];
+ $('advance').hidden=$('consent').hidden=done;
+ $('advance').textContent=s?s[3]:'Done';$('confirmed').checked=false;$('advance').disabled=true;
+ $('finish').hidden=r.finished;$('another').hidden=!r.finished;
+ $('attest').textContent=r.step===0?'I am at the A350 and have verified the touchscreen IP.':'I completed the step above. Stock 10W installed, clear area, enclosure closed, emission disabled, stationary and idle. No other client or job is active.';
+ $('events').textContent=r.logs.join('\n');
+ const t=r.status;
+ $('telemetry').textContent=t?'Last status · '+t.toolHead+' · '+t.status+' · XYZ '+[t.x,t.y,t.z].join(', ')+' · laser power '+t.laserPower+' · camera '+t.laserCamera:'No status yet';
+ $('preview').hidden=!r.preview;if(r.preview)$('preview').src='data:image/jpeg;base64,'+r.preview;
+ $('gallery').replaceChildren();
+ const shifts=[];
+ for(const frame of r.frames){
+  const el=document.createElement('p'),v=frame.shift;
+  el.textContent=frame.file+' · '+frame.meta.image.width+' × '+frame.meta.image.height+(v?v.unknown?' · UNKNOWN · '+v.unknown:' · ΔX '+v.dx+' · ΔY '+v.dy+' px':'');
+  if(v&&!v.unknown&&frame.file.includes('repeat'))shifts.push(v.dx*v.dx+v.dy*v.dy);
+  $('gallery').append(el)
+ }
+ $('summary').textContent=shifts.length?'Stationary RMS from reference · '+Math.sqrt(shifts.reduce((a,b)=>a+b,0)/shifts.length).toFixed(2)+' px from '+shifts.length+' usable frames':'No usable stationary shifts yet';
+}
+async function guideAction(action){
+ if(active)return;
+ active=true;
+ const controls=['begin','finish','advance','another','confirmed','notes','offlineTab','guideTab'];
+ controls.forEach(k=>$(k).disabled=true);
+ const device=stages.some(s=>s[0]===action);
+ $('halt').hidden=!device;
+ $('guideStatus').textContent=device?'Approve on the touchscreen. Remain at the machine.':'Reading local session…';
+ if(device)poll=setInterval(async()=>{try{const p=await postGuide('progress');if(active&&p.progress!=='Ready')$('guideStatus').textContent=p.progress}catch{}},1200);
+ try{
+ const body={action,token:rec.token,version:rec.version,note:$('notes').value,ip:$('address').value.trim(),confirm:$('confirmed').checked};
+ rec=await postGuide('guide',body);
+ $('guideStatus').textContent=rec.logs?.at(-1)||'';
+ }catch(e){$('guideStatus').textContent=e.message}
+ finally{clearInterval(poll);active=false;$('halt').hidden=true;controls.forEach(k=>$(k).disabled=false);showRecord()}
+}
+$('guideTab').onclick=()=>{if(busy)return;stopPath();$('simulator').hidden=true;$('wizard').hidden=false;$('modeLabel').textContent='A350 · Attended';guideAction('state')};
+$('offlineTab').onclick=()=>{$('simulator').hidden=false;$('wizard').hidden=true;$('modeLabel').textContent='A350 · Offline';if(!data&&!busy)$('form').requestSubmit()};
+$('confirmed').onchange=()=>{$('advance').disabled=!$('confirmed').checked};
+$('begin').onclick=()=>guideAction('start');
+$('advance').onclick=()=>guideAction(stages[rec.step][0]);
+$('finish').onclick=()=>guideAction('finish');
+$('another').onclick=()=>{rec={};$('notes').value='';showRecord()};
+$('halt').onclick=async()=>{await postGuide('cancel');$('guideStatus').textContent='Cancellation requested. Wait for disconnect.'};
+if(location.hash==='#guide')$('guideTab').click();else $('form').requestSubmit();
 </script></html>
