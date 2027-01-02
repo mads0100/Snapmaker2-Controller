@@ -99,6 +99,36 @@ with server() as http, sync_playwright() as p:
     assert download.value.suggested_filename.endswith(".json")
     page.set_viewport_size({"width":390,"height":850})
     assert page.evaluate("document.body.scrollWidth") <= 390
+    # Real dashboard HTTP against a loopback-only mock, no connection to hardware.
+    import tempfile
+    from test_snapwifi import Mock
+    from guided import Guide
+    mock = Mock()
+    mock.pending = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        http.guide = Guide(tmp,lambda ip:mock.client())
+        page.goto("http://"+http.host+"/#guide")
+        page.reload()
+        page.wait_for_selector("#begin:enabled")
+        page.fill("#address","192.168.1.50")
+        page.click("#begin")
+        page.wait_for_selector("#confirmed:enabled")
+        assert not mock.calls
+        for n in range(4):
+            assert page.is_disabled("#advance")
+            page.check("#confirmed")
+            page.click("#advance")
+            page.wait_for_function("n=>document.querySelector('#completed').value===n",arg=n+1)
+        assert page.locator("#gallery p").count()==7
+        assert "UNKNOWN" in page.inner_text("#gallery")
+        page.screenshot(path="results/guide.png",full_page=True)
+        page.reload()
+        page.wait_for_selector("#preview")
+        assert page.locator("#gallery p").count()==7
+        page.click("#finish")
+        page.wait_for_selector("#another")
+        assert page.evaluate("document.body.scrollWidth") <= 390
+    mock.close()
     assert not errors,errors
     browser.close()
     http.shutdown()
