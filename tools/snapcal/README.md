@@ -1,3 +1,17 @@
+## Attended A350 walk-through
+
+Extract the SnapCal-Windows artifact to a writable folder. With Python 3.12 and the Windows py launcher installed, double-click Start-SnapCal.cmd. First use creates a local .venv and downloads the requirements. Keep its terminal open. Alternatively install requirements.txt and run python dashboard.py --guide. The standalone animation HTML has no hardware interface.
+
+1. Prepare the machine according to the manufacturer. Stock 10W, enclosure and safety systems functional, trusted LAN, no other controller. Enter the touchscreen IPv4 address. Create session is local only.
+2. Confirm and read diagnostics. Approve on the touchscreen for each connection. Check reported status and note firmware versions. Resolve any blocks locally. No automatic network retries.
+3. Use ordinary matte paper for the first stationary capture. Verify that the photo is current. Only then set up the H2C plate and capture a reference. No emission or burn pattern. Choose a distinctive feature near center and leave geometry unchanged.
+4. Check the plate image and confirm a five-frame stationary pilot. Cancel stops subsequent requests. Keep the tab and terminal open until the session is released. After a failure inspect the touchscreen before reconnecting. An uncertain release locks that run.
+5. Finish here or perform up to three optional manual rehome comparisons. Only proceed with safe fixture clearances. Use stock controls yourself to return to the reference XYZ and offsets before confirming each photo. The dashboard cannot home or verify that a home happened. Do not move the plate. Record changes in notes.
+
+Each action saves the notes and evidence under SnapCal-results in your user home folder. Session.json (lowercase session.json) records attempts, timestamps, release status, image hashes, and reported positions. Original JPEGs are adjacent. Save & finish here preserves partial runs too. Reloading the browser restores the current session while the same server is running. Restarting the server retains old folders on disk but starts a new wizard. Share only after reviewing the files for LAN addresses and identifiers.
+
+Translation estimates are integer pixels relative to the plate reference in returned image coordinates (right and down positive). The search radius is at most 32 pixels. Duplicate JPEGs, low contrast and ambiguous matches return UNKNOWN. Stationary RMS includes only usable repeat frames, including prior partial attempts in that session. These are exploratory measurements. No scale in microns, calibration updates, motion commands or laser control. Live camera compatibility remains unverified.
+
 ## Visual calibration dashboard
 
 From tools/snapcal with Python 3.12 installed (Windows can use py -3 instead of python):
