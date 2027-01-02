@@ -13,6 +13,26 @@ with server() as http, sync_playwright() as p:
     page.wait_for_selector("#results")
     assert "400 cells" in page.inner_text("#state")
     page.screenshot(path="results/dashboard.png",full_page=True)
+    assert "14.3" in page.inner_text("#scores")
+    page.locator("#pathlab").screenshot(path="results/glass.png")
+    page.click("#play")
+    page.wait_for_function("Number(document.querySelector('#travel').value)>115")
+    page.select_option("#follow","fixed")
+    page.click("#play")
+    assert page.inner_text("#play")=="Play"
+    page.select_option("#piece","pcb")
+    page.select_option("#pitch","5")
+    page.locator("#travel").press("End")
+    assert page.inner_text("#pct")=="100%"
+    page.click("#rewind")
+    assert page.inner_text("#pct")=="0%"
+    page.select_option("#follow","adaptive")
+    assert "6.0" in page.inner_text("#scores")
+    page.locator("#travel").evaluate("el=>{el.value=625;el.dispatchEvent(new Event('input'))}")
+    page.locator("#pathlab").screenshot(path="results/pcb.png")
+    page.set_viewport_size({"width":390,"height":850})
+    assert page.evaluate("document.body.scrollWidth") <= 390
+    page.set_viewport_size({"width":1200,"height":1100})
     for name in ("home","mode","direction","view"):
         page.select_option("#"+name,index=1)
     page.locator("#angle").press("ArrowRight")
@@ -58,6 +78,8 @@ with server() as http, sync_playwright() as p:
     page.select_option("#fault",index=1)
     page.click("#run")
     page.wait_for_function("document.querySelector('#state').innerText.includes('Blocked')")
+    assert page.locator("#play").is_disabled()
+    assert not page.is_visible("#playback")
     with page.expect_download() as download:
         page.click("#download")
     assert download.value.suggested_filename.endswith(".json")
