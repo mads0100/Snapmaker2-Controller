@@ -122,3 +122,22 @@ The 12 and 48 unknown poses are hypothetical independent stops, not continuous s
 - [Advertised module functions](https://github.com/Snapmaker/Snapmaker2-Modules/blob/main/Marlin/src/registry/route.cpp#L124-L136) and [handler](https://github.com/Snapmaker/Snapmaker2-Modules/blob/main/Marlin/src/module/cnc_head_200w.cpp#L269-L316) expose no angle target. The Hall diagnostic invokes active self-test. Do not use it for passive telemetry.
 - [Hall interrupt](https://github.com/Snapmaker/Snapmaker2-Modules/blob/main/Marlin/src/device/bldc_motor.cpp#L653-L672) sees commutation transitions. [Two configured pole pairs](https://github.com/Snapmaker/Snapmaker2-Modules/blob/main/Marlin/src/device/bldc_motor.h#L28) imply 12 nominal transitions per motor revolution with six-step commutation. States repeat twice per turn. No unique shaft index established.
 - [Normal status](https://github.com/Snapmaker/Snapmaker2-Modules/blob/main/Marlin/src/module/cnc_head_200w.cpp#L42-L70) and [500 ms periodic loop](https://github.com/Snapmaker/Snapmaker2-Modules/blob/main/Marlin/src/module/cnc_head_200w.cpp#L432-L450) do not stream transition times. Verify installed hardware and firmware before assuming equivalence. A local timestamp or trigger would be a new capability. It would not hold an angle.
+
+
+## Surface following
+
+Start dashboard.py and use the first panel. Play or scrub Travel. Switch from Adaptive Z to Fixed Z at the same location. Compare grid spacings of 2, 5 and 10 mm. Restart returns to zero and pauses. The lower plot overlays desired height and planned height against 3D path distance. Playback speed is illustrative.
+
+- Glass: 80 mm diameter cylindrical tumbler lying on its side. A continuous ribbon is drawn in unwrapped coordinates and mapped to the crown by arc length. Positive focus error means above the surface.
+- PCB: 120 × 60 mm sinusoidal warp plus tilt and bow. The virtual bit aims for 0.100 mm below the local surface. Negative achieved depth indicates clearance. Positive depth error is too deep. Vertical geometry is exaggerated 24×.
+
+Each preview uses its own synthetic XY grid with Gaussian height noise (5 µm standard deviation). The fixed plan uses the central sample and adaptive Z uses bilinear interpolation. Exact geometry is used for rendering and scoring. RMS and peak absolute errors are sampled at path vertices, not time weighted. At seed 42 with 2 mm spacing:
+
+| Workpiece | Fixed RMS | Adaptive RMS | Adaptive peak |
+| --- | ---: | ---: | ---: |
+| Glass | 6199.0 µm | 14.3 µm | 29.7 µm |
+| PCB | 310.0 µm | 4.1 µm | 14.0 µm |
+
+Run Missing center sample to verify refusal to bridge an unknown region. JSON paths are keyed by glass/pcb and pitch. Rows contain X, Y, true surface Z, fixed Z, adaptive Z and cumulative distance, in mm. The separate calibration-station experiment is not applied. The colored trail shows traversal only. No material removal, laser absorption, incidence corrections, axis dynamics, collision checks or machine commands. These are simulated paths only.
+
+[Browser verification and screenshot artifact](https://github.com/mads0100/Snapmaker2-Controller/actions/runs/53253711870).
