@@ -2,12 +2,32 @@
 <title>SnapCal · A350 calibration</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eef2f4;color:#192e3b;font:15px system-ui,sans-serif}main,header>div{max-width:1260px;margin:auto;padding:0 4%}header{background:#102938;color:white}header>div,.row,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header>div{height:64px}header b{font-size:21px;letter-spacing:-.8px}header span{color:#98e6d8;font-size:13px}h1{font-size:30px;letter-spacing:-1px;margin:26px 0 6px}h2{font-size:19px;margin:0}p,small,label{color:#536978}p{margin:4px 0 14px;line-height:1.5}button,input,select{font:inherit;border-radius:7px;border:1px solid #c5d1d7;padding:8px 10px;background:white;color:inherit}button,select{cursor:pointer}button:disabled{opacity:.55;cursor:wait}button.primary{background:#08685e;color:white;border-color:#08685e;font-weight:600}input{width:96px}.controls{justify-content:flex-start;margin:18px 0}label{font-size:13px;display:flex;align-items:center;gap:8px}#state{font-weight:600;color:#11685b}#state.warn{color:#a13c0d}.stats,.maps{display:grid;gap:14px;grid-template-columns:repeat(4,1fr)}article{background:white;border:1px solid #d9e2e6;border-radius:13px;padding:18px;min-width:0}.stats b{display:block;font-size:24px;letter-spacing:-.7px;margin-top:4px;font-variant-numeric:tabular-nums}.maps{grid-template-columns:1fr 1fr;margin:14px 0}.maps>div{min-width:0}.maps p{font-size:13px;margin:8px 0}.maps select{font-size:13px}canvas{display:block;width:100%;touch-action:pan-y}.legend{display:flex;gap:10px;align-items:center;font-size:12px;margin:0 4%}.bar{height:9px;flex:1;border-radius:5px;background:linear-gradient(90deg,#24295d,#2865a6,#1a9e9a,#94cf76,#ffdb61)}output{display:block;background:#f1f5f7;padding:10px;margin-top:12px;border-radius:6px;font-size:13px;min-height:56px;line-height:1.5}footer{margin:18px 0 32px;color:#506574;font-size:13px}#download{margin-left:auto}#results[hidden]{display:none}@media(max-width:800px){.maps{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.stats b{font-size:20px}article{padding:12px}#download{margin:0}}
-</style>
+.scene{display:grid;grid-template-columns:minmax(0,2.5fr) minmax(235px,1fr);gap:18px;align-items:center;margin-top:14px}.readout{min-width:0}.readout p{font-size:14px}#deviation{font-size:26px;margin:10px 0;color:#096d64}#work,#profile{border-radius:9px}#pathlab{margin-bottom:18px}#playback[hidden]{display:none}@media(max-width:800px){.scene{grid-template-columns:minmax(0,1fr)}} </style>
 <header><div><b>SnapCal</b><span>● &nbsp; A350 emulator &nbsp; / &nbsp; Offline</span></div></header>
 <main><h1>Calibration bench</h1><p>Three homing cycles · 150 simulated photos · 441 surface samples</p>
 <form class="controls" id="form"><label>Seed <input type="number" id="seed" min="0" max="999999" value="42" required></label><label>Surface <select id="fault"><option>Complete grid</option><option>Missing center sample</option></select></label><button class="primary" id="run">Run emulator</button><button type="button" id="download" disabled>Save results ↓</button></form>
 <p id="state" role="status"></p>
 <section id="results" hidden>
+<article id="pathlab">
+<div class="row"><h2>Surface following</h2><small>OFFLINE PREVIEW · No machine commands</small></div>
+<div class="controls">
+<select id="piece" aria-label="Workpiece"><option value="glass">Whiskey glass · laser</option><option value="pcb">Warped PCB · CNC</option></select>
+<select id="follow" aria-label="Height mode"><option value="adaptive">Adaptive Z</option><option value="fixed">Fixed Z</option></select>
+<label>Grid <select id="pitch"><option value="2">2 mm</option><option value="5">5 mm</option><option value="10">10 mm</option></select></label>
+<button id="play" class="primary">Play</button><button id="rewind">Restart</button>
+<select id="rate" aria-label="Playback speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+</div>
+<p id="pathnote" role="status"></p>
+<div id="playback">
+<div class="scene"><canvas id="work" width="1600" height="1080" aria-label="Animated tool over a projected surface"></canvas>
+<div class="readout"><b id="operation"></b><p id="position"></p><small id="metric"></small><div id="deviation"></div>
+<table style="width:100%;text-align:right;font-size:13px"><thead><tr><th>μm</th><th>RMS</th><th>Peak</th></tr></thead><tbody id="scores"></tbody></table>
+<p id="pathscale"></p></div></div>
+<label style="margin:12px 0">Travel <input type="range" id="travel" min="0" max="1000" value="110" style="flex:1;min-width:0"><span id="pct"></span></label>
+<canvas id="profile" width="1600" height="300" aria-label="Target and planned height against travel"></canvas>
+<div class="row"><small>● Teal · desired height &nbsp; ● Orange · planned height</small><small>Vertical units in mm · horizontal axis is travel</small></div>
+</div></article>
+
 <div class="stats" id="stats"></div>
 <div class="maps">
 <article><div class="row"><h2>XY positioning error</h2><select id="home" aria-label="Homing cycle"><option>Home 1</option><option>Home 2</option><option>Home 3</option></select></div>
@@ -76,6 +96,112 @@ function canvas(id){
  c.fillText('X (mm)',250,395);c.save();c.translate(24,185);c.rotate(-Math.PI/2);c.fillText('Y (mm)',0,0);c.restore()}
  return c
 }
+const lab=id=>document.getElementById(id);
+let motion=0,lastTick=0,playing=false,trace,glass,progress=.11;
+function stopPath(){
+ playing=false;cancelAnimationFrame(motion);lab('play').textContent='Play';
+}
+function runPath(){
+ if(playing){stopPath();return}
+ if(!trace||trace.blocked)return;
+ if(progress>=1)progress=0;
+ playing=true;lastTick=performance.now();lab('play').textContent='Pause';
+ function step(t){
+  if(!playing)return;
+  progress=Math.min(1,progress+Math.max(0,Math.min(t-lastTick,100))*Number(lab('rate').value)/16000);
+  lastTick=t;paintPath();
+  if(progress===1)stopPath();else motion=requestAnimationFrame(step);
+ }
+ motion=requestAnimationFrame(step)
+}
+function setPath(){
+ stopPath();
+ glass=lab('piece').value==='glass';
+ trace=data.paths[lab('piece').value][lab('pitch').value];
+ lab('playback').hidden=!!trace.blocked;
+ for(const id of ['play','rewind'])lab(id).disabled=!!trace.blocked;
+ lab('pathnote').textContent=trace.blocked?'Preview blocked · missing center measurement affects '+trace.blocked+' path points. Run a complete grid.':
+ trace.samples+' simulated samples · 5 μm noise σ · '+(glass?'80 mm diameter cylinder on its side. Ribbon laid out by arc length.':'120 × 60 mm board. Target depth 0.100 mm below the surface.');
+ if(trace.blocked)return;
+ lab('operation').textContent=glass?'Laser focal point':'CNC tool tip';
+ lab('pathscale').textContent=glass?'Vertical focus only. The colored line shows travel, not a predicted burn.':'Board warp and depth enlarged 24×. Negative depth means the bit is clear. Line shows travel only.';
+ lab('scores').innerHTML=['fixed','adaptive'].map(m=>'<tr style="background:'+(m===lab('follow').value?'#d2eee7':'transparent')+'"><td style="padding:7px 0">'+(m==='fixed'?'Fixed':'Adaptive')+'</td><td>'+f(trace[m].rms*1000,1)+'</td><td>'+f(trace[m].peak*1000,1)+'</td></tr>').join('');
+ paintPath()
+}
+function paintPath(){
+ const a=trace.points,idx=lab('follow').value==='fixed'?3:4,total=a[a.length-1][5],s=progress*total;
+ let n=a.findIndex(p=>p[5]>=s);if(n<1)n=1;
+ const b=a[n-1],w=(s-b[5])/(a[n][5]-b[5]),p=b.map((x,i)=>x+w*(a[n][i]-x));
+ const [x,y,z]=p,h=p[idx],err=h-z+trace.depth;
+ lab('travel').value=Math.round(progress*1000);lab('pct').textContent=Math.round(progress*100)+'%';
+ lab('position').textContent='X '+f(x,1)+' · Y '+f(y,1)+' · Z '+f(h,3)+' mm';
+ lab('metric').textContent=glass?'Focus error · positive above surface':'Actual depth '+f(z-h,3)+' mm · error vs target';
+ lab('deviation').textContent=(glass?um(err):um(-err));
+ const c=lab('work').getContext('2d');c.setTransform(2,0,0,2,0,0);
+ const P=(i,j,k)=>[400+5*i-1.25*j,(glass?172:300)+.65*i+2.7*j-(glass?4:96)*k];
+ function draw(t,points,ink,width=1,fill=false){
+  t.beginPath();for(const v of points)t.lineTo(...v);
+  if(fill){t.closePath();t.fillStyle=ink;t.fill()}else{t.strokeStyle=ink;t.lineWidth=width;t.stroke()}
+ }
+ const line=(v,col,sz)=>draw(c,v,col,sz),poly=(v,col)=>draw(c,v,col,1,true);
+ function dot(X,Y,r,col){c.fillStyle=col;c.beginPath();c.arc(X,Y,r,0,Math.PI*2);c.fill()}
+ const bg=c.createLinearGradient(0,0,0,540);bg.addColorStop(0,'#0d202f');bg.addColorStop(1,'#1c3947');c.fillStyle=bg;c.fillRect(0,0,800,540);
+ for(let i=-100;i<=100;i+=10){
+  line([P(i,-110,glass?-82:-1),P(i,110,glass?-82:-1)],'#92b7be18');
+  line([P(-110,i,glass?-82:-1),P(110,i,glass?-82:-1)],'#92b7be18')
+ }
+ if(glass){
+  const ring=(i,r,t)=>P(i,r*Math.sin(t),r*Math.cos(t)-40);
+  const rim=(i,r)=>Array.from({length:121},(_,j)=>ring(i,r,j*Math.PI/60));
+  poly(rim(-50,40),'#84cddd32');
+  for(let j=0;j<120;j++){
+   let t=j*Math.PI/60,u=t+Math.PI/60;
+   const alpha=.052+.2*Math.pow(Math.abs(Math.cos(t+.48)),22);
+   poly([ring(-50,40,t),ring(50,40,t),ring(50,40,u),ring(-50,40,u)],'rgba(149,213,231,'+alpha+')');
+  }
+  for(const t of [-.92,2.23,-.47,1.8])line([ring(-50,40,t),ring(50,40,t)],'#c7f5ff99',2);
+  for(const i of [-50,-44,50])line(rim(i,40),'#bce9f5ba',i===50?4:2);
+  line(rim(50,37),'#e5fcff99',2);line(rim(-44,36),'#adcfdf88',4);
+ }else{
+  const pcb=(i,j)=>P(i,j,.42*Math.sin(i/19)*Math.cos(j/23)+.00011*j*j+.001*i);
+  for(let j=-30;j<30;j+=2)for(let i=-60;i<60;i+=2){
+   const v=[pcb(i,j),pcb(i+2,j),pcb(i+2,j+2),pcb(i,j+2)];
+   const ink='hsl(167,56%,'+(23+6*Math.cos(i/19)*Math.cos(j/23))+'%)';
+   poly(v,ink);line([...v,v[0]],ink,1.3)
+  }
+  for(let j=-30;j<=30;j+=10)line(Array.from({length:61},(_,i)=>pcb(i*2-60,j)),'#a3e2ce42');
+  for(let i=-60;i<=60;i+=10)line(Array.from({length:31},(_,j)=>pcb(i,j*2-30)),'#a3e2ce42');
+  for(const j of [-21,21])for(const i of [-51,-42,-8,0,8,42,51]){
+   const [u,v]=pcb(i,j);dot(u,v,10,'#dfa45d');dot(u,v,4,'#102734')}
+ }
+ line(a.map(q=>P(...q)),'#a9eedd88',4);
+ line([...a.slice(0,n).map(q=>P(...q)),P(x,y,z)],glass?'#76fff0':'#ffba68',5);
+ const [X,Y]=P(x,y,h),surface=P(x,y,z);
+ line([surface,[X,Y]],'#fca560',3);dot(...surface,6,'#56ead5');
+ const offset=glass?49:45;
+ const metal=c.createLinearGradient(X-26,0,X+26,0);metal.addColorStop(0,'#536878');metal.addColorStop(.48,'#e1ecf2');metal.addColorStop(1,'#405869');
+ c.fillStyle=metal;c.fillRect(X-26,Y-offset-47,52,47);
+ for(let j=1;j<=4;j++)line([[X-26,Y-offset-j*10],[X+26,Y-offset-j*10]],'#193142',3);
+ poly([[X-23,Y-offset],[X+23,Y-offset],[X+9,Y-offset+14],[X-9,Y-offset+14]],'#9daeb8');
+ if(glass){
+  poly([[X-6,Y-35],[X+6,Y-35],[X,Y]],'#ffad4a77');line([[X,Y-35],[X,Y]],'#ffc76b',2)
+ }else{
+  c.fillStyle=metal;c.fillRect(X-4,Y-31,8,31);
+  for(let i=5;i<28;i+=7)line([[X-4,Y-i],[X+4,Y-i-5]],'#424f5a',2)
+ }
+ dot(X,Y,5,'#ffad4a');
+ const g=lab('profile').getContext('2d');g.setTransform(2,0,0,2,0,0);g.fillStyle='#f2f6f7';g.fillRect(0,0,800,150);
+ const heights=a.flatMap(q=>[q[2]-trace.depth,q[idx]]),lo=Math.min(...heights),hi=Math.max(...heights);
+ const px=d=>75+708*d/total,py=v=>18+110*(hi-v)/(hi-lo);
+ g.fillStyle='#384e60';g.font='16px system-ui';
+ for(let i=0;i<=2;i++){const v=lo+i*(hi-lo)/2;g.fillText(f(v,2),6,py(v)+5);draw(g,[[75,py(v)],[783,py(v)]],'#cfdcdf')}
+ draw(g,a.map(q=>[px(q[5]),py(q[2]-trace.depth)]),'#138d82',5);
+ draw(g,a.map(q=>[px(q[5]),py(q[idx])]),'#e68829',2.5);
+ draw(g,[[px(s),4],[px(s),144]],'#183246',2)
+}
+for(const id of ['piece','pitch','follow'])lab(id).onchange=()=>{const resume=playing;setPath();if(resume&&!trace.blocked)runPath()};
+lab('play').onclick=runPath;lab('rewind').onclick=()=>{stopPath();progress=0;paintPath()};
+lab('travel').oninput=()=>{stopPath();progress=+lab('travel').value/1000;paintPath()};
 function gateTable(){
  const r=data.inspection;
  $('gates').hidden=!r.gates;
@@ -191,11 +317,11 @@ for(const id of ['xy','z','swap'])$(id).onpointermove=$(id).onpointerdown=e=>{
 for(const id of ['home','mode','direction','view','angle'])$(id).oninput=render;
 $('download').onclick=()=>{let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));link.download='snapcal-'+data.summary.seed+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)};
 $('form').onsubmit=async e=>{
- e.preventDefault();if(busy)return;busy=true;$('results').hidden=true;$('download').disabled=true;$('run').disabled=true;
+ e.preventDefault();if(busy)return;stopPath();busy=true;$('results').hidden=true;$('download').disabled=true;$('run').disabled=true;
  $('state').className='';$('state').textContent='Simulating camera captures and checking surface heights…';
  try{const res=await fetch('/simulate',{method:'POST',headers:{'X-SnapCal':'__KEY__','Content-Type':'application/json'},body:JSON.stringify({seed:Number($('seed').value),missing:!!$('fault').selectedIndex})});
  if(!res.ok)throw Error('Run failed (HTTP '+res.status+'). Check the local server.');
- data=await res.json();clearTool();const s=data.summary;
+ data=await res.json();setPath();clearTool();const s=data.summary;
  $('state').className=s.blocked_cells?'warn':'';$('state').textContent='Seed '+s.seed+' · '+(s.blocked_cells?'Blocked — '+s.blocked_cells+' cells border a missing sample.':'Simulation complete · All 400 cells checked.');
  $('results').hidden=false;$('download').disabled=false;busy=false;render()
  }catch(err){$('state').textContent=err.message;$('state').className='warn'}finally{busy=false;$('run').disabled=false}
