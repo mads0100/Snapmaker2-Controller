@@ -141,3 +141,13 @@ Each preview uses its own synthetic XY grid with Gaussian height noise (5 µm st
 Run Missing center sample to verify refusal to bridge an unknown region. JSON paths are keyed by glass/pcb and pitch. Rows contain X, Y, true surface Z, fixed Z, adaptive Z and cumulative distance, in mm. The separate calibration-station experiment is not applied. The colored trail shows traversal only. No material removal, laser absorption, incidence corrections, axis dynamics, collision checks or machine commands. These are simulated paths only.
 
 [Browser verification and screenshot artifact](https://github.com/mads0100/Snapmaker2-Controller/actions/runs/53253711870).
+
+## Scan planner
+
+Use Path only (default) to preserve the 2 mm local cubic reconstruction along a known design. For each path vertex, select its 32 nearest grid coordinates, then measure the union plus the center datum. Preserve neighbor order for distance ties. A changed design requires new coverage. This equality assumes identical readings at shared coordinates. It does not extend to the rest of the bed or independent physical measurements.
+
+Curvature takes a 10 mm pilot, estimates axial curvature and twist from the noisy heights, and requests additional samples within 11 mm of the projected design. It selects 2, 4 or 6 mm axial lattices using curvature thresholds of 0.015 and 0.00065 per mm. Small features invisible to the pilot can escape refinement. Both modes use a weighted local cubic fit. The original grids still use bilinear interpolation. Compare the 2 mm cubic row to isolate the sampling tradeoff.
+
+Time in seconds = samples × dwell_ms / 1000 + intersample XY travel in mm / speed in mm/s. The planner compares serpentine sweeps in both axes and directions, including travel between passes. Defaults of 150 ms and 40 mm/s are illustrative. Initial positioning, acceleration, processing and Z travel are excluded.
+
+Run python density_bench.py for seeds 0–99. Shared 2 mm locations use identical synthetic readings. Path only matched dense cubic RMS and peak within 1e-12 mm across all 200 trials. Curvature matched or beat the original bilinear RMS and peak in 100 glass and 99 PCB trials, but matched or beat the dense cubic pair in 0 glass and 20 PCB trials. At seed 42 the glass took an estimated 316 / 154 / 111 seconds and the PCB 378 / 94 / 78 seconds (full / path only / curvature). Missing center blocks playback. Inspect the visits array in saved JSON for the ordered measurement coordinates.
